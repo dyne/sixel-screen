@@ -57,8 +57,11 @@ source = '''#include <sixel-screen.h>
 #include <stdio.h>
 #include <string.h>
 int main(void) {
+    sixel_screen_event event;
     const char *version = sixel_screen_version();
     if (!version || strcmp(version, SIXEL_SCREEN_VERSION)) return 1;
+    if (sixel_screen_poll_event(NULL, 0, &event) != SIXEL_SCREEN_INVALID_ARGUMENT) return 2;
+    if (sixel_screen_close(NULL) != SIXEL_SCREEN_OK) return 3;
     puts(version);
     return 0;
 }
@@ -88,7 +91,9 @@ for variant in ('shared', 'static'):
 
 symbols = run([args.nm, '-D', '--defined-only', libdir / 'libsixel-screen.so'])
 exported = [line.split()[-1] for line in symbols.splitlines() if line.split()]
-assert exported == ['sixel_screen_version'], exported
+assert exported == ['sixel_screen_close', 'sixel_screen_get_capabilities',
+                    'sixel_screen_open', 'sixel_screen_poll_event',
+                    'sixel_screen_version'], exported
 archive = run([args.nm, '--defined-only', libdir / 'libsixel-screen.a'])
 assert 'sixel_screen_version' in archive
 summary = dict(version=version, needed=needed, shared_exports=exported,

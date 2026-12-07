@@ -10,6 +10,38 @@ target_include_directories(test_frame_contract PRIVATE ${PROJECT_SOURCE_DIR}/src
 add_test(NAME frame_contract COMMAND test_frame_contract)
 
 find_package(Python3 REQUIRED COMPONENTS Interpreter)
+add_executable(test_session session_probe.c)
+target_link_libraries(test_session PRIVATE sixel-screen::sixel-screen)
+# This private executable alone supplies a candidate implementation table.
+# No switch, setter or test symbol is compiled into either installed library.
+add_executable(test_session_matrix session_probe.c
+    ${PROJECT_SOURCE_DIR}/src/session.c ${PROJECT_SOURCE_DIR}/src/input.c)
+target_include_directories(test_session_matrix PRIVATE ${PROJECT_SOURCE_DIR}/include)
+target_compile_features(test_session_matrix PRIVATE c_std_99)
+target_compile_definitions(test_session_matrix PRIVATE SS_TEST_CAPABILITIES=1)
+add_test(NAME negotiation COMMAND ${Python3_EXECUTABLE}
+    ${CMAKE_CURRENT_SOURCE_DIR}/pty_peer.py
+    $<TARGET_FILE:test_session> $<TARGET_FILE:test_session_matrix>)
+set_tests_properties(negotiation PROPERTIES TIMEOUT 30)
+add_executable(test_tty_lifecycle tty_lifecycle.c)
+target_link_libraries(test_tty_lifecycle PRIVATE sixel-screen::sixel-screen-static)
+target_include_directories(test_tty_lifecycle PRIVATE ${PROJECT_SOURCE_DIR}/src)
+add_test(NAME tty_lifecycle COMMAND ${Python3_EXECUTABLE}
+    ${CMAKE_CURRENT_SOURCE_DIR}/tty_lifecycle.py $<TARGET_FILE:test_tty_lifecycle>)
+set_tests_properties(tty_lifecycle PROPERTIES TIMEOUT 30)
+add_executable(test_input_events input_events.c)
+target_link_libraries(test_input_events PRIVATE sixel-screen::sixel-screen-static)
+target_include_directories(test_input_events PRIVATE ${PROJECT_SOURCE_DIR}/src)
+add_executable(test_input_events_matrix input_events.c
+    ${PROJECT_SOURCE_DIR}/src/session.c ${PROJECT_SOURCE_DIR}/src/input.c)
+target_include_directories(test_input_events_matrix PRIVATE
+    ${PROJECT_SOURCE_DIR}/include ${PROJECT_SOURCE_DIR}/src)
+target_compile_features(test_input_events_matrix PRIVATE c_std_99)
+target_compile_definitions(test_input_events_matrix PRIVATE SS_TEST_CAPABILITIES=1)
+add_test(NAME input_events COMMAND ${Python3_EXECUTABLE}
+    ${CMAKE_CURRENT_SOURCE_DIR}/input_events.py
+    $<TARGET_FILE:test_input_events> $<TARGET_FILE:test_input_events_matrix>)
+set_tests_properties(input_events PROPERTIES TIMEOUT 30)
 find_program(PKG_CONFIG_EXECUTABLE pkg-config)
 find_program(READELF_EXECUTABLE readelf)
 find_program(NM_EXECUTABLE nm)
