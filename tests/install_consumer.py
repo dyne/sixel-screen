@@ -94,6 +94,7 @@ for variant in ('shared', 'static'):
     assert uses_shared == (variant == 'shared'), needed
     if variant == 'static':
         assert any(x.startswith('libsixel.so') for x in needed[variant]), needed
+        assert any(x.startswith('libz.so') for x in needed[variant]), needed
 
 # Resolve exported targets from an external CMake project as well. In
 # particular the static target must rediscover its private PkgConfig target.
@@ -121,10 +122,12 @@ target_link_libraries(consumer PRIVATE sixel-screen::''' + target + ''')
     assert any(x.startswith('libsixel-screen.so') for x in needed['cmake-' + variant]) == (variant == 'shared')
     if variant == 'static':
         assert any(x.startswith('libsixel.so') for x in needed['cmake-' + variant])
+        assert any(x.startswith('libz.so') for x in needed['cmake-' + variant])
 
 symbols = run([args.nm, '-D', '--defined-only', libdir / 'libsixel-screen.so'])
 shared_dynamic = run([args.readelf, '-d', libdir / 'libsixel-screen.so'])
 assert re.search(r'\(NEEDED\).*\[libsixel\.so\.', shared_dynamic), shared_dynamic
+assert re.search(r'\(NEEDED\).*\[libz\.so\.', shared_dynamic), shared_dynamic
 assert '(RPATH)' not in shared_dynamic and '(RUNPATH)' not in shared_dynamic, shared_dynamic
 for metadata in [libdir / 'pkgconfig' / 'sixel-screen.pc',
                  *sorted((libdir / 'cmake' / 'sixel-screen').glob('*.cmake'))]:
@@ -141,7 +144,7 @@ assert exported == ['sixel_screen_close', 'sixel_screen_get_capabilities',
 archive = run([args.nm, '--defined-only', libdir / 'libsixel-screen.a'])
 assert 'sixel_screen_version' in archive
 summary = dict(version=version, needed=needed, shared_exports=exported,
-               private_dependencies='libsixel (encoder object linked in static consumers)',
+               private_dependencies='libsixel and zlib (encoder objects linked in static consumers)',
                consumers=4, failures=0)
 (root / 'summary.json').write_text(json.dumps(summary, indent=2) + '\n')
 print(json.dumps(summary))

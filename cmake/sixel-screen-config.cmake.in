@@ -1,6 +1,7 @@
 @PACKAGE_INIT@
 include(CMakeFindDependencyMacro)
 find_dependency(PkgConfig)
+find_dependency(ZLIB)
 pkg_check_modules(LIBSIXEL REQUIRED IMPORTED_TARGET libsixel)
 include("${CMAKE_CURRENT_LIST_DIR}/sixel-screen-targets.cmake")
 check_required_components(sixel-screen)

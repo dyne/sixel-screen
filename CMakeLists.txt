@@ -5,14 +5,15 @@ include(GNUInstallDirs)
 include(CMakePackageConfigHelpers)
 find_package(PkgConfig REQUIRED)
 pkg_check_modules(LIBSIXEL REQUIRED IMPORTED_TARGET libsixel)
+find_package(ZLIB REQUIRED)
 
 # Compile the implementation once, keeping private symbols out of the DSO ABI.
-add_library(sixel-screen-objects OBJECT src/version.c src/frame.c src/session.c src/input.c src/plain.c)
+add_library(sixel-screen-objects OBJECT src/version.c src/frame.c src/session.c src/input.c src/plain.c src/rgb24.c src/pacing.c src/scroll.c src/resize.c)
 set_target_properties(sixel-screen-objects PROPERTIES
     POSITION_INDEPENDENT_CODE ON C_VISIBILITY_PRESET hidden)
 target_compile_features(sixel-screen-objects PRIVATE c_std_99)
 target_include_directories(sixel-screen-objects PRIVATE include)
-target_link_libraries(sixel-screen-objects PRIVATE PkgConfig::LIBSIXEL)
+target_link_libraries(sixel-screen-objects PRIVATE PkgConfig::LIBSIXEL ZLIB::ZLIB)
 
 add_library(sixel-screen SHARED $<TARGET_OBJECTS:sixel-screen-objects>)
 add_library(sixel-screen-static STATIC $<TARGET_OBJECTS:sixel-screen-objects>)
@@ -26,8 +27,8 @@ foreach(target sixel-screen sixel-screen-static)
         $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/include>
         $<INSTALL_INTERFACE:${CMAKE_INSTALL_INCLUDEDIR}>)
 endforeach()
-target_link_libraries(sixel-screen PRIVATE PkgConfig::LIBSIXEL)
-target_link_libraries(sixel-screen-static PRIVATE PkgConfig::LIBSIXEL)
+target_link_libraries(sixel-screen PRIVATE PkgConfig::LIBSIXEL ZLIB::ZLIB)
+target_link_libraries(sixel-screen-static PRIVATE PkgConfig::LIBSIXEL ZLIB::ZLIB)
 install(TARGETS sixel-screen sixel-screen-static EXPORT sixel-screen-targets
     LIBRARY DESTINATION ${CMAKE_INSTALL_LIBDIR}
     ARCHIVE DESTINATION ${CMAKE_INSTALL_LIBDIR})

@@ -10,6 +10,38 @@ target_include_directories(test_frame_contract PRIVATE ${PROJECT_SOURCE_DIR}/src
 add_test(NAME frame_contract COMMAND test_frame_contract)
 
 find_package(Python3 REQUIRED COMPONENTS Interpreter)
+add_executable(test_plus_resize plus_resize.c)
+target_link_libraries(test_plus_resize PRIVATE sixel-screen::sixel-screen-static)
+target_include_directories(test_plus_resize PRIVATE ${PROJECT_SOURCE_DIR}/src)
+add_test(NAME plus_resize COMMAND ${Python3_EXECUTABLE}
+    ${CMAKE_CURRENT_SOURCE_DIR}/plus_resize.py $<TARGET_FILE:test_plus_resize>
+    ${PROJECT_BINARY_DIR}/resize-evidence)
+set_tests_properties(plus_resize PROPERTIES TIMEOUT 40)
+add_executable(test_plus_scroll plus_scroll.c)
+target_link_libraries(test_plus_scroll PRIVATE sixel-screen::sixel-screen-static)
+target_include_directories(test_plus_scroll PRIVATE ${PROJECT_SOURCE_DIR}/src)
+add_test(NAME plus_scroll COMMAND ${Python3_EXECUTABLE}
+    ${CMAKE_CURRENT_SOURCE_DIR}/plus_scroll.py $<TARGET_FILE:test_plus_scroll>
+    ${PROJECT_BINARY_DIR}/scroll-evidence)
+set_tests_properties(plus_scroll PROPERTIES TIMEOUT 30)
+add_executable(test_plus_ack plus_ack.c)
+target_link_libraries(test_plus_ack PRIVATE sixel-screen::sixel-screen-static)
+target_include_directories(test_plus_ack PRIVATE ${PROJECT_SOURCE_DIR}/src)
+add_executable(test_plus_ack_clock plus_ack_clock.c ${PROJECT_SOURCE_DIR}/src/pacing.c)
+target_link_libraries(test_plus_ack_clock PRIVATE sixel-screen::sixel-screen-static)
+target_include_directories(test_plus_ack_clock PRIVATE ${PROJECT_SOURCE_DIR}/src)
+target_compile_definitions(test_plus_ack_clock PRIVATE SS_TEST_ACK_CLOCK=1)
+add_test(NAME plus_ack COMMAND ${Python3_EXECUTABLE}
+    ${CMAKE_CURRENT_SOURCE_DIR}/plus_ack.py $<TARGET_FILE:test_plus_ack>
+    $<TARGET_FILE:test_plus_ack_clock> ${PROJECT_BINARY_DIR}/ack-evidence)
+set_tests_properties(plus_ack PROPERTIES TIMEOUT 30)
+add_executable(test_plus_frames plus_frames.c)
+target_link_libraries(test_plus_frames PRIVATE sixel-screen::sixel-screen-static)
+target_include_directories(test_plus_frames PRIVATE ${PROJECT_SOURCE_DIR}/src)
+add_test(NAME plus_frames COMMAND ${Python3_EXECUTABLE}
+    ${CMAKE_CURRENT_SOURCE_DIR}/plus_frames.py $<TARGET_FILE:test_plus_frames>
+    ${PROJECT_BINARY_DIR}/plus-evidence)
+set_tests_properties(plus_frames PROPERTIES TIMEOUT 30)
 add_executable(test_plain_frames plain_frames.c)
 target_link_libraries(test_plain_frames PRIVATE sixel-screen::sixel-screen-static)
 target_include_directories(test_plain_frames PRIVATE ${PROJECT_SOURCE_DIR}/src)
@@ -32,6 +64,7 @@ add_executable(test_session_matrix session_probe.c
 target_include_directories(test_session_matrix PRIVATE ${PROJECT_SOURCE_DIR}/include)
 target_compile_features(test_session_matrix PRIVATE c_std_99)
 target_compile_definitions(test_session_matrix PRIVATE SS_TEST_CAPABILITIES=1)
+target_link_libraries(test_session_matrix PRIVATE sixel-screen::sixel-screen-static)
 add_test(NAME negotiation COMMAND ${Python3_EXECUTABLE}
     ${CMAKE_CURRENT_SOURCE_DIR}/pty_peer.py
     $<TARGET_FILE:test_session> $<TARGET_FILE:test_session_matrix>)
@@ -51,6 +84,7 @@ target_include_directories(test_input_events_matrix PRIVATE
     ${PROJECT_SOURCE_DIR}/include ${PROJECT_SOURCE_DIR}/src)
 target_compile_features(test_input_events_matrix PRIVATE c_std_99)
 target_compile_definitions(test_input_events_matrix PRIVATE SS_TEST_CAPABILITIES=1)
+target_link_libraries(test_input_events_matrix PRIVATE sixel-screen::sixel-screen-static)
 add_test(NAME input_events COMMAND ${Python3_EXECUTABLE}
     ${CMAKE_CURRENT_SOURCE_DIR}/input_events.py
     $<TARGET_FILE:test_input_events> $<TARGET_FILE:test_input_events_matrix>)

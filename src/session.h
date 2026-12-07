@@ -6,6 +6,15 @@
 
 enum { SS_TEXT, SS_ESCAPE, SS_CSI, SS_CSI_DISCARD, SS_STRING, SS_STRING_ESCAPE };
 #define SS_ESCAPE_DELAY_MS 25
+#define SS_ACK_WINDOW 2u
+#define SS_ACK_TIMEOUT_MS 3000
+#define SS_SOURCE_LIMIT 4096u
+
+typedef struct ss_outstanding {
+    unsigned id;
+    int64_t written_at;
+    uint64_t generation;
+} ss_outstanding;
 
 struct sixel_screen_session {
     int input_fd, output_fd;
@@ -13,6 +22,10 @@ struct sixel_screen_session {
     int flags_saved, termios_saved;
     struct termios saved_termios;
     sixel_screen_capabilities caps;
+    /* Render target may be ahead of the last complete on-wire canvas. */
+    sixel_screen_capabilities visible_caps, output_caps;
+    int geometry_started, canvas_event_pending, output_is_frame;
+    uint64_t frame_sequence;
     unsigned char pending[8192];
     /* A removed protocol reply must not join an already-disambiguated Escape
      * key to a later ordinary key and invent an Alt modifier. */
@@ -39,6 +52,27 @@ struct sixel_screen_session {
     size_t plain_width, plain_height, plain_columns, plain_rows;
     size_t plain_cell_width, plain_cell_height;
     int plain_colors, plain_geometry_known, plain_geometry_uncertain;
+    /* RGB24 references are owned and valid only after a complete packet.
+     * Without live resize caps retains the startup canvas and cell grid. */
+    unsigned char *rgb_previous;
+    int rgb_started;
+    /* Two completed numbered frames, at most one started packet (sharing
+     * those two slots), and one replaceable owned source image <=48 MiB.
+     * Packet suffixes are never replaced. History is useful only after ACK
+     * of the latest completely written frame, and is invalidated on expiry. */
+    ss_outstanding outstanding[SS_ACK_WINDOW];
+    size_t outstanding_count;
+    unsigned next_frame_id, output_frame_id, written_frame_id;
+    int ack_history_valid;
+    unsigned ack_reference_id;
+    uint64_t stream_generation, output_generation;
+    int repair_required, output_is_repair;
+    /* With scroll or live resize selected, pending_pixels aliases this single
+     * owned latest source. Retain it for repair without a new submission. */
+    unsigned char *latest_pixels;
+    sixel_screen_frame latest_frame;
+    unsigned char *pending_pixels;
+    sixel_screen_frame pending_frame;
     /* At most one owned packet. A timeout preserves its unsent suffix. */
     unsigned char *output;
     size_t output_length, output_offset;
@@ -63,4 +97,26 @@ sixel_screen_result ss_input_restore_modes(sixel_screen_session *s, int64_t dead
 sixel_screen_result ss_session_flush(sixel_screen_session *s, int64_t deadline);
 sixel_screen_result ss_session_write_packet(sixel_screen_session *s,
     const void *bytes, size_t length, int64_t deadline);
+sixel_screen_result ss_rgb24_present(sixel_screen_session *s,
+    const sixel_screen_frame *frame, int64_t deadline);
+sixel_screen_result ss_present_now(sixel_screen_session *s,
+    const sixel_screen_frame *frame, int64_t deadline);
+/* Used by both encoders, only for the final pixel packet (not mode queries). */
+sixel_screen_result ss_frame_write(sixel_screen_session *s,
+    const void *bytes, size_t length, int64_t deadline);
+sixel_screen_result ss_ack_written(sixel_screen_session *s);
+void ss_ack_feedback(sixel_screen_session *s, unsigned id, int rejected);
+void ss_ack_invalidate_history(sixel_screen_session *s);
+sixel_screen_result ss_ack_pump(sixel_screen_session *s, int64_t deadline);
+sixel_screen_result ss_rgb24_rectangle(sixel_screen_session *s,
+    const unsigned char *canvas, size_t x, size_t y, size_t width, size_t height,
+    unsigned char **out, size_t *length);
+/* Optional smaller copy/residual packet. NULL means use the ordinary RGB
+ * candidate; allocation/search failure also safely keeps that candidate. */
+void ss_scroll_packet(sixel_screen_session *s, const unsigned char *canvas,
+    size_t x, size_t y, size_t width, size_t height, size_t ordinary_length,
+    unsigned char **out, size_t *length);
+sixel_screen_result ss_resize_prepare(sixel_screen_session *s);
+sixel_screen_result ss_frame_written(sixel_screen_session *s);
+int ss_geometry_prefix(sixel_screen_session *s, char *bytes, size_t capacity);
 #endif
