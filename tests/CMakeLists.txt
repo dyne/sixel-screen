@@ -1,0 +1,29 @@
+add_executable(test_version version.c)
+target_link_libraries(test_version PRIVATE sixel-screen::sixel-screen)
+target_compile_definitions(test_version PRIVATE
+    EXPECTED_VERSION="${PROJECT_VERSION}")
+add_test(NAME version COMMAND test_version)
+
+add_executable(test_frame_contract frame_contract.c)
+target_link_libraries(test_frame_contract PRIVATE sixel-screen::sixel-screen-static)
+target_include_directories(test_frame_contract PRIVATE ${PROJECT_SOURCE_DIR}/src)
+add_test(NAME frame_contract COMMAND test_frame_contract)
+
+find_package(Python3 REQUIRED COMPONENTS Interpreter)
+find_program(PKG_CONFIG_EXECUTABLE pkg-config)
+find_program(READELF_EXECUTABLE readelf)
+find_program(NM_EXECUTABLE nm)
+if(NOT PKG_CONFIG_EXECUTABLE OR NOT READELF_EXECUTABLE OR NOT NM_EXECUTABLE)
+    message(FATAL_ERROR "install_consumer requires pkg-config, readelf and nm")
+endif()
+add_test(NAME install_consumer COMMAND ${Python3_EXECUTABLE}
+    ${CMAKE_CURRENT_SOURCE_DIR}/install_consumer.py
+    --build ${PROJECT_BINARY_DIR}
+    --cmake ${CMAKE_COMMAND}
+    --compiler ${CMAKE_C_COMPILER}
+    --launcher "${CMAKE_C_COMPILER_LAUNCHER}"
+    --pkg-config ${PKG_CONFIG_EXECUTABLE}
+    --readelf ${READELF_EXECUTABLE}
+    --nm ${NM_EXECUTABLE}
+    --libdir ${CMAKE_INSTALL_LIBDIR}
+    --version ${PROJECT_VERSION})

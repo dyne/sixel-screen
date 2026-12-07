@@ -1,0 +1,13 @@
+prefix=${pcfiledir}/@pc_prefix_from_pcdir@
+exec_prefix=${prefix}
+libdir=${prefix}/@CMAKE_INSTALL_LIBDIR@
+includedir=${prefix}/@CMAKE_INSTALL_INCLUDEDIR@
+
+Name: sixel-screen
+Description: Application framebuffer presentation on SIXEL terminals
+Version: @PROJECT_VERSION@
+Libs: -L${libdir} -lsixel-screen
+# No private dependencies in this implementation yet.
+Libs.private:
+Requires.private:
+Cflags: -I${includedir}
