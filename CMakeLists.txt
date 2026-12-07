@@ -3,13 +3,16 @@ project(sixel-screen VERSION 0.1.0 LANGUAGES C)
 
 include(GNUInstallDirs)
 include(CMakePackageConfigHelpers)
+find_package(PkgConfig REQUIRED)
+pkg_check_modules(LIBSIXEL REQUIRED IMPORTED_TARGET libsixel)
 
 # Compile the implementation once, keeping private symbols out of the DSO ABI.
-add_library(sixel-screen-objects OBJECT src/version.c src/frame.c src/session.c src/input.c)
+add_library(sixel-screen-objects OBJECT src/version.c src/frame.c src/session.c src/input.c src/plain.c)
 set_target_properties(sixel-screen-objects PROPERTIES
     POSITION_INDEPENDENT_CODE ON C_VISIBILITY_PRESET hidden)
 target_compile_features(sixel-screen-objects PRIVATE c_std_99)
 target_include_directories(sixel-screen-objects PRIVATE include)
+target_link_libraries(sixel-screen-objects PRIVATE PkgConfig::LIBSIXEL)
 
 add_library(sixel-screen SHARED $<TARGET_OBJECTS:sixel-screen-objects>)
 add_library(sixel-screen-static STATIC $<TARGET_OBJECTS:sixel-screen-objects>)
@@ -23,9 +26,8 @@ foreach(target sixel-screen sixel-screen-static)
         $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/include>
         $<INSTALL_INTERFACE:${CMAKE_INSTALL_INCLUDEDIR}>)
 endforeach()
-
-# There are currently no private dependencies. Add future encoder dependencies
-# to both targets and to Libs.private/Requires.private in sixel-screen.pc.in.
+target_link_libraries(sixel-screen PRIVATE PkgConfig::LIBSIXEL)
+target_link_libraries(sixel-screen-static PRIVATE PkgConfig::LIBSIXEL)
 install(TARGETS sixel-screen sixel-screen-static EXPORT sixel-screen-targets
     LIBRARY DESTINATION ${CMAKE_INSTALL_LIBDIR}
     ARCHIVE DESTINATION ${CMAKE_INSTALL_LIBDIR})

@@ -13,7 +13,7 @@ import tempfile
 
 parser = argparse.ArgumentParser()
 for name in ('build', 'cmake', 'compiler', 'launcher', 'pkg-config', 'readelf',
-             'nm', 'libdir', 'version'):
+             'nm', 'libdir', 'version', 'dependency-pcdir', 'dependency-libdir'):
     parser.add_argument('--' + name, required=True)
 args = parser.parse_args()
 root = Path(tempfile.mkdtemp(prefix='install-consumer-',
@@ -21,10 +21,12 @@ root = Path(tempfile.mkdtemp(prefix='install-consumer-',
 prefix = root / 'prefix'
 records = []
 env = dict(os.environ)
-env['PKG_CONFIG_LIBDIR'] = str(prefix / args.libdir / 'pkgconfig')
+env['PKG_CONFIG_LIBDIR'] = os.pathsep.join((str(prefix / args.libdir / 'pkgconfig'),
+                                         args.dependency_pcdir))
 env.pop('PKG_CONFIG_PATH', None)
-# Prove the installed shared consumer can locate its DSO through its own rpath.
-env.pop('LD_LIBRARY_PATH', None)
+# The package DSO is found through the consumer's rpath. Only the explicit
+# isolated dependency may use runtime search configuration.
+env['LD_LIBRARY_PATH'] = args.dependency_libdir
 
 
 def run(command, cwd=root):
@@ -52,7 +54,8 @@ assert version == args.version, version
 cflags = shlex.split(run([args.pkg_config, '--cflags', 'sixel-screen']))
 libdir = Path(run([args.pkg_config, '--variable=libdir', 'sixel-screen'])).resolve()
 assert libdir == (prefix / args.libdir).resolve(), libdir
-assert all(str(prefix) in flag for flag in cflags), cflags
+assert (prefix / 'include').resolve() in [Path(flag[2:]).resolve()
+    for flag in cflags if flag.startswith('-I')], cflags
 source = '''#include <sixel-screen.h>
 #include <stdio.h>
 #include <string.h>
@@ -62,6 +65,7 @@ int main(void) {
     if (!version || strcmp(version, SIXEL_SCREEN_VERSION)) return 1;
     if (sixel_screen_poll_event(NULL, 0, &event) != SIXEL_SCREEN_INVALID_ARGUMENT) return 2;
     if (sixel_screen_close(NULL) != SIXEL_SCREEN_OK) return 3;
+    if (sixel_screen_present(NULL, NULL) != SIXEL_SCREEN_INVALID_ARGUMENT) return 4;
     puts(version);
     return 0;
 }
@@ -88,16 +92,56 @@ for variant in ('shared', 'static'):
     needed[variant] = re.findall(r'\(NEEDED\).*\[(.*?)\]', dynamic)
     uses_shared = any(x.startswith('libsixel-screen.so') for x in needed[variant])
     assert uses_shared == (variant == 'shared'), needed
+    if variant == 'static':
+        assert any(x.startswith('libsixel.so') for x in needed[variant]), needed
+
+# Resolve exported targets from an external CMake project as well. In
+# particular the static target must rediscover its private PkgConfig target.
+for variant in ('shared', 'static'):
+    directory = root / ('cmake-' + variant)
+    directory.mkdir()
+    (directory / 'consumer.c').write_text(source)
+    target = 'sixel-screen-static' if variant == 'static' else 'sixel-screen'
+    (directory / 'CMakeLists.txt').write_text('''cmake_minimum_required(VERSION 3.16)
+project(consumer C)
+find_package(sixel-screen CONFIG REQUIRED)
+add_executable(consumer consumer.c)
+target_link_libraries(consumer PRIVATE sixel-screen::''' + target + ''')
+''')
+    run([args.cmake, '-S', directory, '-B', directory / 'build',
+         '-DCMAKE_PREFIX_PATH=' + str(prefix),
+         '-DCMAKE_C_COMPILER=' + args.compiler,
+         '-DCMAKE_C_COMPILER_LAUNCHER=' + args.launcher,
+         '-DCMAKE_BUILD_RPATH=' + str(libdir)])
+    run([args.cmake, '--build', directory / 'build', '--verbose'])
+    executable = directory / 'build' / 'consumer'
+    assert run([executable]) == args.version
+    dynamic = run([args.readelf, '-d', executable])
+    needed['cmake-' + variant] = re.findall(r'\(NEEDED\).*\[(.*?)\]', dynamic)
+    assert any(x.startswith('libsixel-screen.so') for x in needed['cmake-' + variant]) == (variant == 'shared')
+    if variant == 'static':
+        assert any(x.startswith('libsixel.so') for x in needed['cmake-' + variant])
 
 symbols = run([args.nm, '-D', '--defined-only', libdir / 'libsixel-screen.so'])
+shared_dynamic = run([args.readelf, '-d', libdir / 'libsixel-screen.so'])
+assert re.search(r'\(NEEDED\).*\[libsixel\.so\.', shared_dynamic), shared_dynamic
+assert '(RPATH)' not in shared_dynamic and '(RUNPATH)' not in shared_dynamic, shared_dynamic
+for metadata in [libdir / 'pkgconfig' / 'sixel-screen.pc',
+                 *sorted((libdir / 'cmake' / 'sixel-screen').glob('*.cmake'))]:
+    # Installed metadata names its dependency; it must not bind consumers to
+    # this test's scratch dependency installation or source/build tree.
+    text = metadata.read_text()
+    assert str(Path(args.build).resolve()) not in text, metadata
+    assert args.dependency_libdir not in text, metadata
 exported = [line.split()[-1] for line in symbols.splitlines() if line.split()]
 assert exported == ['sixel_screen_close', 'sixel_screen_get_capabilities',
                     'sixel_screen_open', 'sixel_screen_poll_event',
+                    'sixel_screen_present',
                     'sixel_screen_version'], exported
 archive = run([args.nm, '--defined-only', libdir / 'libsixel-screen.a'])
 assert 'sixel_screen_version' in archive
 summary = dict(version=version, needed=needed, shared_exports=exported,
-               private_dependencies='none in this implementation',
-               consumers=2, failures=0)
+               private_dependencies='libsixel (encoder object linked in static consumers)',
+               consumers=4, failures=0)
 (root / 'summary.json').write_text(json.dumps(summary, indent=2) + '\n')
 print(json.dumps(summary))
