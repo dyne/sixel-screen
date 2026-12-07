@@ -110,3 +110,39 @@ add_test(NAME install_consumer COMMAND ${Python3_EXECUTABLE}
     --version ${PROJECT_VERSION}
     --dependency-pcdir ${LIBSIXEL_PC_DIR}
     --dependency-libdir ${LIBSIXEL_LIB_DIR})
+add_test(NAME launch_matrix COMMAND ${Python3_EXECUTABLE}
+    ${CMAKE_CURRENT_SOURCE_DIR}/launch_matrix.py
+    --build ${PROJECT_BINARY_DIR}
+    --source ${PROJECT_SOURCE_DIR}/examples/framebuffer.c
+    --cmake ${CMAKE_COMMAND}
+    --compiler ${CMAKE_C_COMPILER}
+    --launcher "${CMAKE_C_COMPILER_LAUNCHER}"
+    --pkg-config ${PKG_CONFIG_EXECUTABLE}
+    --readelf ${READELF_EXECUTABLE}
+    --libdir ${CMAKE_INSTALL_LIBDIR}
+    --dependency-pcdir ${LIBSIXEL_PC_DIR}
+    --dependency-libdir ${LIBSIXEL_LIB_DIR})
+set_tests_properties(launch_matrix PROPERTIES TIMEOUT 30)
+
+# Optional interoperability fixtures compile the independent receiver from an
+# explicit read-only checkout. The shipped library has no receiver dependency.
+set(SIXEL_SCREEN_RECEIVER_SOURCE "" CACHE PATH "sixel-desktop source for independent receiver tests")
+if(SIXEL_SCREEN_RECEIVER_SOURCE)
+    add_executable(test_receiver_present receiver_present.c)
+    target_link_libraries(test_receiver_present PRIVATE sixel-screen::sixel-screen)
+    add_executable(test_receiver_vt receiver_vt.c
+        ${SIXEL_SCREEN_RECEIVER_SOURCE}/src/vt/vt.c
+        ${SIXEL_SCREEN_RECEIVER_SOURCE}/src/sixel/sixel.c
+        ${SIXEL_SCREEN_RECEIVER_SOURCE}/src/sixel/palette.c)
+    target_include_directories(test_receiver_vt PRIVATE ${SIXEL_SCREEN_RECEIVER_SOURCE}/src)
+    target_link_libraries(test_receiver_vt PRIVATE ZLIB::ZLIB)
+    add_test(NAME receiver_replay COMMAND ${Python3_EXECUTABLE}
+        ${CMAKE_CURRENT_SOURCE_DIR}/receiver_replay.py
+        $<TARGET_FILE:test_receiver_present> $<TARGET_FILE:test_receiver_vt>
+        ${PROJECT_BINARY_DIR}/receiver-evidence)
+    set_tests_properties(receiver_replay PROPERTIES TIMEOUT 30)
+else()
+    add_test(NAME receiver_replay COMMAND ${Python3_EXECUTABLE}
+        ${CMAKE_CURRENT_SOURCE_DIR}/receiver_replay.py --unavailable)
+    set_tests_properties(receiver_replay PROPERTIES SKIP_RETURN_CODE 77)
+endif()
