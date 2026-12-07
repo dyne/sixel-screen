@@ -5,7 +5,7 @@ include(GNUInstallDirs)
 include(CMakePackageConfigHelpers)
 
 # Compile the implementation once, keeping private symbols out of the DSO ABI.
-add_library(sixel-screen-objects OBJECT src/version.c src/frame.c)
+add_library(sixel-screen-objects OBJECT src/version.c src/frame.c src/session.c src/input.c)
 set_target_properties(sixel-screen-objects PROPERTIES
     POSITION_INDEPENDENT_CODE ON C_VISIBILITY_PRESET hidden)
 target_compile_features(sixel-screen-objects PRIVATE c_std_99)

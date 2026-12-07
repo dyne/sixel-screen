@@ -24,10 +24,8 @@ extern "C" {
  * This query performs no terminal I/O and may be called from any thread. */
 SIXEL_SCREEN_API const char *sixel_screen_version(void);
 
-/* Session entry points below are the integration contract. They are added to
- * the binary with the session/input/presentation milestones; this initial
- * framebuffer package implements only the version query and private frame
- * validation. Do not link calls to unimplemented entry points yet. */
+/* Session opening, capabilities, event polling and closing are implemented.
+ * Presentation is added with its rendering milestone. */
 typedef struct sixel_screen_session sixel_screen_session;
 
 typedef enum sixel_screen_result {
@@ -167,7 +165,9 @@ typedef struct sixel_screen_event {
  * must stop other reads/writes before open. The library becomes sole reader
  * during open and the active session, preserving application input from a
  * successful handshake for poll_event. On failure it restores terminal modes
- * but may already have consumed startup input/reply bytes; the app may resume
+ * but may already have consumed input bytes, complete protocol replies and
+ * partial control sequences while awaiting DA1. Those consumed bytes are not
+ * replayed on failure; unread bytes remain on the descriptor. The app may resume
  * reading immediately after failed open. *out is NULL on failure. Options are
  * copied during the call. Non-tty descriptors fail without protocol output.
  * UNSUPPORTED means no usable SIXEL; TIMEOUT means no timely negotiation;
@@ -197,9 +197,32 @@ SIXEL_SCREEN_API sixel_screen_result sixel_screen_present(sixel_screen_session *
  * OK initializes *out; TIMEOUT means no event and leaves *out unchanged.
  * Other results: INVALID_ARGUMENT, IO_ERROR, DISCONNECTED, NO_MEMORY.
  * Event storage belongs to the caller, with no borrowed payload pointers.
- * Text and named keys do not imply separately observable key-release events.
- * Queue pressure applies backpressure to reads; input is not silently dropped.
- * Size events report local tty changes even if the negotiated canvas is fixed. */
+ * Text holds one validated UTF-8 scalar; malformed bytes become U+FFFD. Incomplete
+ * scalars wait for more bytes. C0 letter controls report CONTROL with lowercase
+ * text; Enter, Tab, Backspace and Escape have named key events. Xterm/VT arrows,
+ * navigation and F1-F12 sequences report modifiers when supplied. Unsupported
+ * key/control sequences are ignored. Text and keys imply no key-release event.
+ * A standalone Escape has a 25 ms ambiguity window, retained across polls;
+ * a following ordinary key within that window can report ALT. Zero-timeout
+ * polls never wait, and bound protocol-only work to 8192 reader iterations.
+ *
+ * Polling requests SGR button/motion reports and queries pixel mode once
+ * retained startup events and any already-started output have been drained.
+ * Mouse coordinates are zero-based cells, or drawable pixels when pixel mode
+ * is confirmed. Press/release/motion report buttons 1..3 (0 means no button);
+ * vertical wheel events report signed steps. Unsupported extra buttons and
+ * horizontal wheel reports are ignored. Reported prior mouse modes are restored
+ * on close; modes with no query reply are reset. The caller must exclusively
+ * own terminal I/O and mode changes throughout the session.
+ *
+ * Queue pressure applies backpressure to reads; valid input is not silently
+ * dropped. Storage is bounded to 8192 queued bytes with boundary flags and
+ * 128 parser bytes.
+ * Oversized malformed control sequences and unsupported strings are discarded.
+ * Local size changes are sampled at most 20 ms apart while waiting. Size events
+ * report local tty changes even if the negotiated canvas is fixed; a local
+ * event alone has canvas_changed=0. Multiple unseen local changes can coalesce.
+ * On disconnect, complete queued events are delivered before DISCONNECTED. */
 SIXEL_SCREEN_API sixel_screen_result sixel_screen_poll_event(sixel_screen_session *session,
                                            int timeout_ms,
                                            sixel_screen_event *out);
@@ -207,7 +230,9 @@ SIXEL_SCREEN_API sixel_screen_result sixel_screen_poll_event(sixel_screen_sessio
 /* Restore saved termios and undo modes enabled by the library, then release
  * library resources. Borrowed descriptors remain open. After return the app
  * may resume reading/writing; unread library-buffered input is discarded.
- * session is invalid after return, including IO_ERROR from failed restoration.
+ * A partially sent control packet is cancelled where the terminal remains
+ * writable. Cleanup waits at most 100 ms for that cancellation; IO_ERROR also
+ * reports failed cancellation or restoration. session is invalid after return.
  * close(NULL) is a successful no-op. No other session call may follow close. */
 SIXEL_SCREEN_API sixel_screen_result sixel_screen_close(sixel_screen_session *session);
 
