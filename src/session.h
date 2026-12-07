@@ -30,9 +30,19 @@ struct sixel_screen_session {
     int mouse_started, mouse_pixels;
     unsigned char mouse_initial[5];
     unsigned char mouse_initial_seen[5];
+    int plain_started, plain_mode_changed, plain_mode_seen;
+    unsigned plain_mode_initial;
+    /* A usable plain reference exists only after a complete packet write.
+     * Raw RGB canvas is bounded by the renderer's 4096-by-4096 limit. */
+    unsigned char *plain_previous;
+    unsigned char plain_palette[768];
+    size_t plain_width, plain_height, plain_columns, plain_rows;
+    size_t plain_cell_width, plain_cell_height;
+    int plain_colors, plain_geometry_known, plain_geometry_uncertain;
     /* At most one owned packet. A timeout preserves its unsent suffix. */
     unsigned char *output;
     size_t output_length, output_offset;
+    int output_sets_plain_mode;
     sixel_screen_result output_error;
 };
 

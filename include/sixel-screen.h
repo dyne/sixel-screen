@@ -24,8 +24,7 @@ extern "C" {
  * This query performs no terminal I/O and may be called from any thread. */
 SIXEL_SCREEN_API const char *sixel_screen_version(void);
 
-/* Session opening, capabilities, event polling and closing are implemented.
- * Presentation is added with its rendering milestone. */
+/* Session types are private to the implementation. */
 typedef struct sixel_screen_session sixel_screen_session;
 
 typedef enum sixel_screen_result {
@@ -188,7 +187,17 @@ SIXEL_SCREEN_API sixel_screen_result sixel_screen_get_capabilities(
  * an older pending frame with this frame; it never replaces a started packet.
  * Invalid frames return INVALID_ARGUMENT before pixel access. Other results:
  * NO_MEMORY, IO_ERROR, DISCONNECTED, TIMEOUT. Source (0,0) maps to canvas (0,0),
- * larger images clip and uncovered canvas pixels are black. */
+ * larger images clip and uncovered canvas pixels are black. Ordinary SIXEL
+ * quantizes RGB24 to at most 256 colors. Canvas storage is bounded to 4096
+ * pixels per axis; an oversized canvas returns UNSUPPORTED without output.
+ * Presentation waits at most 1000 ms for terminal writes. A timed-out owned
+ * packet is finished before another frame is submitted. The SIXEL scrolling
+ * mode is restored on close from its reported state (reset if unreported).
+ * The ordinary path retains one owned RGB canvas for damage comparison:
+ * identical canvases emit no pixel payload. Stable adaptive palettes and exact
+ * cell geometry permit smaller positioned patches; uncertain geometry, resize,
+ * palette changes and timed-out output require a full repaint. Pixel-less
+ * local resizes derive canvas dimensions from known cells or 8-by-16 defaults. */
 SIXEL_SCREEN_API sixel_screen_result sixel_screen_present(sixel_screen_session *session,
                                         const sixel_screen_frame *frame);
 

@@ -66,10 +66,12 @@ sixel_screen_result ss_session_flush(sixel_screen_session *s, int64_t deadline)
                   s->output_length - s->output_offset);
         if (n < 0 && (errno == EINTR || errno == EAGAIN || errno == EWOULDBLOCK)) continue;
         if (n <= 0) return s->output_error = SIXEL_SCREEN_IO_ERROR;
+        if (s->output_sets_plain_mode) s->plain_mode_changed = 1;
         s->output_offset += (size_t)n;
     }
     free(s->output); s->output = NULL;
     s->output_offset = s->output_length = 0;
+    s->output_sets_plain_mode = 0;
     return SIXEL_SCREEN_OK;
 }
 
@@ -144,8 +146,12 @@ static int route_csi(sixel_screen_session *s, unsigned char final)
         size_t length = strlen(parameters);
         if (length && parameters[length - 1] == '$') {
             parameters[length - 1] = 0;
-            if (numbers(parameters + 1, values, &count, 2, 5) && count == 2)
-                ss_input_mode_reply(s, values[0], values[1]);
+            if (numbers(parameters + 1, values, &count, 2, 5) && count == 2) {
+                if (values[0] == 80 && s->plain_started && !s->plain_mode_seen && values[1] <= 4) {
+                    s->plain_mode_seen = 1;
+                    s->plain_mode_initial = values[1];
+                } else ss_input_mode_reply(s, values[0], values[1]);
+            }
             parameters[length - 1] = '$';
         }
         return 1;
@@ -310,6 +316,10 @@ sixel_screen_result sixel_screen_close(sixel_screen_session *s)
     s->output_offset = s->output_length = 0;
     if (s->mouse_started && (now < 0 ||
         ss_input_restore_modes(s, deadline) != SIXEL_SCREEN_OK)) result = SIXEL_SCREEN_IO_ERROR;
+    if (s->plain_mode_changed && (now < 0 || ss_session_write_packet(s,
+        s->plain_mode_initial == 1 || s->plain_mode_initial == 3
+            ? "\033[?80h" : "\033[?80l", 6, deadline) != SIXEL_SCREEN_OK))
+        result = SIXEL_SCREEN_IO_ERROR;
     if (s->termios_saved && set_termios(s->input_fd, &s->saved_termios))
         result = SIXEL_SCREEN_IO_ERROR;
     if (s->flags_saved) {
@@ -319,6 +329,7 @@ sixel_screen_result sixel_screen_close(sixel_screen_session *s)
             result = SIXEL_SCREEN_IO_ERROR;
     }
     free(s->output);
+    free(s->plain_previous);
     free(s);
     return result;
 }

@@ -7,7 +7,6 @@ Name: sixel-screen
 Description: Application framebuffer presentation on SIXEL terminals
 Version: @PROJECT_VERSION@
 Libs: -L${libdir} -lsixel-screen
-# No private dependencies in this implementation yet.
 Libs.private:
-Requires.private:
+Requires.private: libsixel
 Cflags: -I${includedir}
