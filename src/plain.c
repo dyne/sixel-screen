@@ -46,27 +46,35 @@ static int compare_color(const void *a, const void *b)
     return memcmp(a, b, 3);
 }
 
-static sixel_screen_result encode_packet(ss_encoded *packet,
+static sixel_screen_result encode_packet(sixel_screen_session *s, ss_encoded *packet,
     unsigned char *pixels, size_t width, size_t height,
     sixel_dither_t *dither, size_t row, size_t column, int patch)
 {
     sixel_output_t *output = NULL;
     SIXELSTATUS status;
     char placement[64];
+    char geometry[128];
+    size_t encoding_start;
     int prefix;
     status = sixel_output_new(&output, collect, packet, NULL);
     if (SIXEL_FAILED(status)) return SIXEL_SCREEN_NO_MEMORY;
     sixel_output_set_palette_type(output, SIXEL_PALETTETYPE_RGB);
+    if (!patch && (s->caps.features & SIXEL_SCREEN_LIVE_RESIZE) && !s->geometry_started) {
+        int n = ss_geometry_prefix(s, geometry, sizeof(geometry));
+        if (n < 0) { sixel_output_unref(output); return SIXEL_SCREEN_IO_ERROR; }
+        collect(geometry, n, packet);
+    }
     prefix = patch ? snprintf(placement, sizeof(placement), "\033[?80l\033[%zu;%zuH", row, column)
                    : snprintf(placement, sizeof(placement), "\033[?80h\033[H");
     collect(placement, prefix, packet);
+    encoding_start = packet->length;
     status = sixel_encode(pixels, (int)width, (int)height, 3, dither, output);
     sixel_output_unref(output);
     if (SIXEL_FAILED(status) || packet->failed) return SIXEL_SCREEN_NO_MEMORY;
     /* libsixel 1.8.x can emit an empty first band for heights below six.
      * Normalize only DECGNL before any pixel data, retaining corrected streams. */
     if (height < 6) {
-        size_t at = (size_t)prefix;
+        size_t at = encoding_start;
         while (at < packet->length && packet->bytes[at] != 'q') ++at;
         for (++at; at < packet->length; ++at) {
             unsigned char byte = packet->bytes[at];
@@ -90,6 +98,14 @@ static int plain_geometry(sixel_screen_session *s, size_t *cell_width,
     struct winsize size = {0};
     int reported = 0;
     *cell_width = *cell_height = 0;
+    if (s->caps.features & SIXEL_SCREEN_LIVE_RESIZE) {
+        if (!s->caps.columns || !s->caps.rows ||
+            s->caps.canvas_width % s->caps.columns || s->caps.canvas_height % s->caps.rows)
+            return 0;
+        *cell_width = s->caps.canvas_width / s->caps.columns;
+        *cell_height = s->caps.canvas_height / s->caps.rows;
+        return *cell_width != 0 && *cell_height != 0;
+    }
     if (ioctl(s->input_fd, TIOCGWINSZ, &size) == 0) {
         int grid_changed = size.ws_col != s->caps.columns || size.ws_row != s->caps.rows;
         if (!size.ws_col || !size.ws_row) return 0;
@@ -132,8 +148,8 @@ static int plain_geometry(sixel_screen_session *s, size_t *cell_width,
     return *cell_width != 0 && *cell_height != 0;
 }
 
-sixel_screen_result sixel_screen_present(sixel_screen_session *s,
-                                        const sixel_screen_frame *frame)
+sixel_screen_result ss_present_now(sixel_screen_session *s,
+    const sixel_screen_frame *frame, int64_t deadline)
 {
     ss_frame_view view;
     ss_encoded full = {0}, patch = {0}, *packet = &full;
@@ -145,10 +161,11 @@ sixel_screen_result sixel_screen_present(sixel_screen_session *s,
     size_t width, height, copy_width, copy_height, x, y;
     size_t cell_width, cell_height, left, top, right = 0, bottom = 0;
     int known, same_geometry, colors;
-    int64_t now, deadline;
+    int64_t now;
     if (!s) return SIXEL_SCREEN_INVALID_ARGUMENT;
     result = ss_frame_view_init(frame, &view);
     if (result != SIXEL_SCREEN_OK) return result;
+    if (s->caps.features & SIXEL_SCREEN_RGB24) return ss_rgb24_present(s, frame, deadline);
     known = plain_geometry(s, &cell_width, &cell_height);
     width = s->caps.canvas_width; height = s->caps.canvas_height;
     /* Observing a resize invalidates the displayed reference even if this
@@ -164,7 +181,6 @@ sixel_screen_result sixel_screen_present(sixel_screen_session *s,
         return SIXEL_SCREEN_UNSUPPORTED;
     now = ss_now_ms();
     if (now < 0) return SIXEL_SCREEN_IO_ERROR;
-    deadline = now + 1000;
     result = ss_session_flush(s, deadline);
     if (result != SIXEL_SCREEN_OK) return result;
     /* Bounds above imply width*height*3 fits size_t even on 32-bit hosts. */
@@ -195,7 +211,7 @@ sixel_screen_result sixel_screen_present(sixel_screen_session *s,
     sixel_dither_set_palette(dither, palette);
     sixel_dither_set_optimize_palette(dither, 0);
     sixel_dither_set_diffusion_type(dither, SIXEL_DIFFUSE_NONE);
-    result = encode_packet(&full, canvas, width, height, dither, 1, 1, 0);
+    result = encode_packet(s, &full, canvas, width, height, dither, 1, 1, 0);
     if (result != SIXEL_SCREEN_OK) goto done;
     if (same_geometry && known && colors == s->plain_colors &&
         !memcmp(palette, s->plain_palette, (size_t)colors * 3)) {
@@ -222,7 +238,7 @@ sixel_screen_result sixel_screen_present(sixel_screen_session *s,
                 for (y = 0; y < patch_height; ++y)
                     memcpy(rectangle + y * patch_width * 3,
                            canvas + ((top + y) * width + left) * 3, patch_width * 3);
-                result = encode_packet(&patch, rectangle, patch_width, patch_height,
+                result = encode_packet(s, &patch, rectangle, patch_width, patch_height,
                     dither, top / cell_height + 1, left / cell_width + 1, 1);
                 /* Allocation/encoding failure retains the already valid full
                  * candidate. Only a strictly smaller complete patch is used. */
@@ -243,7 +259,7 @@ sixel_screen_result sixel_screen_present(sixel_screen_session *s,
             if (result != SIXEL_SCREEN_OK) goto done;
         }
     }
-    result = ss_session_write_packet(s, packet->bytes, packet->length, deadline);
+    result = ss_frame_write(s, packet->bytes, packet->length, deadline);
     if (result == SIXEL_SCREEN_OK || s->output_offset) s->plain_mode_changed = 1;
     if (s->output_length) s->output_sets_plain_mode = 1;
     /* A timed-out packet may later finish from poll_event, but must never

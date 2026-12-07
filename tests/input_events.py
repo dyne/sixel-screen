@@ -115,7 +115,7 @@ def run(name, function, **options):
     try:
         assert peer.wire(len(QUERY)) == QUERY
         peer.send(peer.startup + (b'\x1b[=1;31;96s' if peer.offer else b'') + DA)
-        features = 23 if peer.executable == matrix and peer.offer else 0
+        features = 23 if peer.offer else 0
         assert peer.line() == f'OPEN {features}'
         if peer.offer:
             expected = f'\x1b[=1;{features}s'.encode()
@@ -243,7 +243,7 @@ def resize(peer):
     event = peer.poll()
     assert event['resize'] == [101, 31, 800, 480, 0], event
     peer.command('g')
-    features = 23 if peer.executable == matrix else 0
+    features = 23
     assert peer.line() == f'CAPS {features} 640 384 80 24'
     assert peer.poll()['result'] == 3
     peer.close()
@@ -329,6 +329,7 @@ try:
     run('restore-reported-mouse-modes', restore_reported_modes)
     run('disconnect-status', disconnect)
     run('retained-events-before-disconnect', retained_before_disconnect, startup=b'x')
+    run('ack-retained-events-before-disconnect', retained_before_disconnect, startup=b'x', offer=True)
     run('unanswered-mouse-query-fallback', unanswered_mouse_queries)
 finally:
     assert not active, 'unsettled fixture processes'

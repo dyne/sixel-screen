@@ -226,9 +226,28 @@ invalid_utf8:
     consume(s, offset + 1); return 1;
 }
 
+/* A completed canvas event is queued data: delivering it needs no tty I/O. */
+static int canvas_event(sixel_screen_session *s, sixel_screen_event *event)
+{
+    if (s->canvas_event_pending) {
+        memset(event, 0, sizeof(*event)); event->type = SIXEL_SCREEN_EVENT_RESIZE;
+        event->data.resize.columns = s->visible_caps.columns;
+        event->data.resize.rows = s->visible_caps.rows;
+        event->data.resize.pixel_width = s->visible_caps.canvas_width;
+        event->data.resize.pixel_height = s->visible_caps.canvas_height;
+        event->data.resize.canvas_changed = 1;
+        s->canvas_event_pending = 0;
+        s->local_columns = s->visible_caps.columns; s->local_rows = s->visible_caps.rows;
+        s->local_width = s->visible_caps.canvas_width; s->local_height = s->visible_caps.canvas_height;
+        return 1;
+    }
+    return 0;
+}
+
 static sixel_screen_result size_event(sixel_screen_session *s, sixel_screen_event *event)
 {
     struct winsize size;
+    if (canvas_event(s, event)) return SIXEL_SCREEN_OK;
     if (ioctl(s->input_fd, TIOCGWINSZ, &size) != 0)
         return errno == EIO || errno == ENXIO || errno == ENODEV ?
             SIXEL_SCREEN_DISCONNECTED : SIXEL_SCREEN_IO_ERROR;
@@ -240,8 +259,8 @@ static sixel_screen_result size_event(sixel_screen_session *s, sixel_screen_even
     memset(event, 0, sizeof(*event)); event->type = SIXEL_SCREEN_EVENT_RESIZE;
     event->data.resize.columns = s->local_columns; event->data.resize.rows = s->local_rows;
     event->data.resize.pixel_width = s->local_width; event->data.resize.pixel_height = s->local_height;
-    /* A local tty change does not commit a new negotiated canvas. The renderer
-     * will own that transition once live resize is implemented and selected. */
+    /* Local requests are reported even when invalid, fixed-canvas or blocked
+     * behind an old packet. Completed canvas changes use the separate event above. */
     event->data.resize.canvas_changed = 0;
     return SIXEL_SCREEN_OK;
 }
@@ -259,6 +278,10 @@ sixel_screen_result sixel_screen_poll_event(sixel_screen_session *s,
         if (parsed > 0) { *out = event; return SIXEL_SCREEN_OK; }
         if (parsed == 0) break;
     }
+    if (canvas_event(s, &event)) { *out = event; return SIXEL_SCREEN_OK; }
+    result = ss_ack_pump(s, 0);
+    if (canvas_event(s, &event)) { *out = event; return SIXEL_SCREEN_OK; }
+    if (result != SIXEL_SCREEN_OK && result != SIXEL_SCREEN_TIMEOUT) return result;
     now = ss_now_ms();
     if (now < 0) return SIXEL_SCREEN_IO_ERROR;
     deadline = timeout_ms ? now + timeout_ms : 0;
@@ -270,6 +293,10 @@ sixel_screen_result sixel_screen_poll_event(sixel_screen_session *s,
         int parsed = next_event(s, &event);
         int64_t wait_until;
         if (parsed > 0) { *out = event; return SIXEL_SCREEN_OK; }
+        if (canvas_event(s, &event)) { *out = event; return SIXEL_SCREEN_OK; }
+        result = ss_ack_pump(s, 0);
+        if (canvas_event(s, &event)) { *out = event; return SIXEL_SCREEN_OK; }
+        if (result != SIXEL_SCREEN_OK && result != SIXEL_SCREEN_TIMEOUT) return result;
         now = ss_now_ms();
         if (now < 0) return SIXEL_SCREEN_IO_ERROR;
         if (s->reader_state == SS_ESCAPE && now - s->escape_started >= SS_ESCAPE_DELAY_MS) {

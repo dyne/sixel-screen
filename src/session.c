@@ -18,7 +18,7 @@
 #ifdef SS_TEST_CAPABILITIES
 #define SS_IMPLEMENTED_FEATURES 23u
 #else
-#define SS_IMPLEMENTED_FEATURES 0u
+#define SS_IMPLEMENTED_FEATURES 23u
 #endif
 
 int64_t ss_now_ms(void)
@@ -68,6 +68,10 @@ sixel_screen_result ss_session_flush(sixel_screen_session *s, int64_t deadline)
         if (n <= 0) return s->output_error = SIXEL_SCREEN_IO_ERROR;
         if (s->output_sets_plain_mode) s->plain_mode_changed = 1;
         s->output_offset += (size_t)n;
+    }
+    if (s->output_is_frame) {
+        sixel_screen_result result = ss_frame_written(s);
+        if (result != SIXEL_SCREEN_OK) return s->output_error = result;
     }
     free(s->output); s->output = NULL;
     s->output_offset = s->output_length = 0;
@@ -132,6 +136,7 @@ static int route_csi(sixel_screen_session *s, unsigned char final)
                        count == 1 && values[0] != 0) {
                 if (final == 'n') s->last_ack = values[0];
                 else s->last_nak = values[0];
+                ss_ack_feedback(s, values[0], final == 'x');
             }
             return 1;
         }
@@ -314,6 +319,8 @@ sixel_screen_result sixel_screen_close(sixel_screen_session *s)
     }
     free(s->output); s->output = NULL;
     s->output_offset = s->output_length = 0;
+    s->output_frame_id = 0;
+    s->output_is_frame = 0;
     if (s->mouse_started && (now < 0 ||
         ss_input_restore_modes(s, deadline) != SIXEL_SCREEN_OK)) result = SIXEL_SCREEN_IO_ERROR;
     if (s->plain_mode_changed && (now < 0 || ss_session_write_packet(s,
@@ -330,6 +337,9 @@ sixel_screen_result sixel_screen_close(sixel_screen_session *s)
     }
     free(s->output);
     free(s->plain_previous);
+    free(s->rgb_previous);
+    if (s->pending_pixels != s->latest_pixels) free(s->pending_pixels);
+    free(s->latest_pixels);
     free(s);
     return result;
 }
@@ -338,7 +348,7 @@ sixel_screen_result sixel_screen_get_capabilities(sixel_screen_session *s,
                                                 sixel_screen_capabilities *out)
 {
     if (!s || !out) return SIXEL_SCREEN_INVALID_ARGUMENT;
-    *out = s->caps;
+    *out = s->caps.features & SIXEL_SCREEN_LIVE_RESIZE ? s->visible_caps : s->caps;
     return SIXEL_SCREEN_OK;
 }
 
@@ -418,6 +428,7 @@ sixel_screen_result sixel_screen_open(const sixel_screen_options *options,
         result = ss_session_write_packet(s, selection, (size_t)length, deadline);
         if (result != SIXEL_SCREEN_OK) goto fail;
     }
+    s->visible_caps = s->caps;
     *out = s;
     return SIXEL_SCREEN_OK;
 fail:

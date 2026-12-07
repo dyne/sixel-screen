@@ -113,7 +113,7 @@ def startup_order(peer):
     text = b'a\x1b[A\xc3\xa9\x1bb'
     peer.send(b'a\x1b[A\xc3\xa9\x1b' + b'\x1b[=1;31;96s' + b'b' + DA)
     pending(peer.line(), 'OPEN', text)
-    assert peer.wire(7) == b'\x1b[=1;0s'
+    assert peer.wire(8) == b'\x1b[=1;23s'
     # Late feedback/replies and unsupported DCS/OSC payloads stay internal.
     peer.command('r')
     peer.send(b'c\x1b[=12n\x1b[=13x\x1b[?63;4c\x1b[4;384;640t'
@@ -135,7 +135,7 @@ def fragmented_and_interrupted(peer):
         time.sleep(.001)
     interruptions = pending(peer.line(), 'OPEN', b'k\x1b[A')
     assert interruptions > 0
-    assert peer.wire(7) == b'\x1b[=1;0s'
+    assert peer.wire(8) == b'\x1b[=1;23s'
     peer.command('r')
     for byte in b'z\x1b[=999999n\x1b[=42x':
         peer.send(bytes([byte]))

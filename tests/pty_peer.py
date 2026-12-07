@@ -79,7 +79,7 @@ case('controlling-tty-alias', controlling_alias=True)
 for executable in (production, matrix):
     for offer in range(32):
         for width in (640, 4096, 4097):
-            selected = offer & (23 if executable == matrix else 0)
+            selected = offer & 23
             if width > 4096:
                 selected &= ~3
             if selected & 5 != 5:
@@ -93,7 +93,7 @@ case('unknown-bits', matrix, reply=b'\x1b[=1;32799;96s\x1b[?63;4c',
 case('oversized-height', matrix, reply=b'\x1b[=1;31;96s\x1b[?63;4c',
      geometry=(24, 80, 640, 4097), features=20, suffix=b'\x1b[=1;20s')
 case('fragmented', reply=b'\x1b[=1;31;96s\x1b[?63;4c', fragmented=True,
-     suffix=b'\x1b[=1;0s')
+     features=23, suffix=b'\x1b[=1;23s')
 for invalid in (b'\x1b[=2;31;96s', b'\x1b[=1;31;47s', b'\x1b[=1;31;769s',
                 b'\x1b[=1;999999;96s', b'\x1b[=1;3x;96s', b'\x1b[=1;;96s'):
     case('invalid-offer-' + repr(invalid), reply=invalid + b'\x1b[?63;4c')

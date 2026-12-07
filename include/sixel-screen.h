@@ -61,7 +61,7 @@ enum sixel_screen_feature {
 
 typedef struct sixel_screen_capabilities {
     uint32_t features; /* Selected production SIXEL+ paths; zero for SIXEL. */
-    size_t canvas_width; /* Pixels; zero when geometry is unknown. */
+    size_t canvas_width; /* Pixels; last complete on-wire canvas with live resize. */
     size_t canvas_height;
     size_t columns; /* Terminal cells; zero when unknown. */
     size_t rows;
@@ -149,7 +149,7 @@ typedef struct sixel_screen_event {
             size_t rows;
             size_t pixel_width; /* Zero when unknown. */
             size_t pixel_height;
-            int canvas_changed; /* Negotiated canvas changed, not just tty. */
+            int canvas_changed; /* First new-canvas frame completely written. */
         } resize;
     } data;
 } sixel_screen_event;
@@ -175,7 +175,9 @@ typedef struct sixel_screen_event {
 SIXEL_SCREEN_API sixel_screen_result sixel_screen_open(const sixel_screen_options *options,
                                       sixel_screen_session **out);
 
-/* Copy current negotiated capabilities into caller-owned storage. Returns
+/* Copy current negotiated capabilities into caller-owned storage. With live
+ * resize, dimensions advance after a complete new-geometry frame is written;
+ * they do not claim decoded-frame feedback or GPU presentation. Returns
  * OK, or INVALID_ARGUMENT for NULL arguments. No terminal I/O. */
 SIXEL_SCREEN_API sixel_screen_result sixel_screen_get_capabilities(
     sixel_screen_session *session, sixel_screen_capabilities *out);
@@ -197,7 +199,37 @@ SIXEL_SCREEN_API sixel_screen_result sixel_screen_get_capabilities(
  * identical canvases emit no pixel payload. Stable adaptive palettes and exact
  * cell geometry permit smaller positioned patches; uncertain geometry, resize,
  * palette changes and timed-out output require a full repaint. Pixel-less
- * local resizes derive canvas dimensions from known cells or 8-by-16 defaults. */
+ * local resizes derive canvas dimensions from known cells or 8-by-16 defaults.
+ * Negotiated RGB24 delivers lossless pixels on a fixed startup canvas when
+ * live resize is absent. Its first image covers the whole announced canvas;
+ * later images can replace an exact pixel rectangle, with identical canvases
+ * skipped. Timed-out RGB24 output also requires a full repaint.
+ * With decoded-frame ACK selected, at most two frames occupy the feedback
+ * window, including any started packet. One replaceable owned pending source
+ * retains at most 4096 columns by 4096 rows (48 MiB of RGB24). New submissions
+ * replace only that pending source, never an encoded packet already queued.
+ * Submissions behind a blocked packet are accepted without waiting for it.
+ * Missing feedback expires 3000 ms after a complete packet/marker write and
+ * forces a full repaint. Damage history requires ACK of the latest completely
+ * written frame. ACKs are cumulative through an outstanding ID; stale replies
+ * have no effect. Poll events regularly to advance pending output even when
+ * there are no new submissions. Closing cancels output and discards pending
+ * sources rather than waiting for feedback.
+ * With scroll selected, copies use only the immediately preceding acknowledged
+ * canvas and only when their complete serialized update is smaller than RGB.
+ * The latest bounded source remains owned after transmission, sharing storage
+ * with the pending image, so an outstanding NAK can queue a full repair without
+ * another submission. Started older packets finish first. Their delayed ACKs
+ * cannot restore rejected history; a complete current-generation frame must
+ * be acknowledged before copies resume.
+ * Live resize also retains the single latest bounded source, including when
+ * ACK is absent. Positive pixel dimensions up to 4096 per axis, divisible by
+ * positive columns/rows, are accepted from the PTY. Invalid requests leave the
+ * last accepted geometry in force and remain observable as local events.
+ * Finish the old packet/marker before new geometry and a full clipped/black-
+ * filled frame. Grid-only changes also repaint. Old ACK slots keep their pacing
+ * bounds while losing authority over the new canvas. Changes can coalesce
+ * while output/feedback is blocked; poll_event alone can complete the resize. */
 SIXEL_SCREEN_API sixel_screen_result sixel_screen_present(sixel_screen_session *session,
                                         const sixel_screen_frame *frame);
 
@@ -229,8 +261,11 @@ SIXEL_SCREEN_API sixel_screen_result sixel_screen_present(sixel_screen_session *
  * 128 parser bytes.
  * Oversized malformed control sequences and unsupported strings are discarded.
  * Local size changes are sampled at most 20 ms apart while waiting. Size events
- * report local tty changes even if the negotiated canvas is fixed; a local
- * event alone has canvas_changed=0. Multiple unseen local changes can coalesce.
+ * with canvas_changed=0 report local tty requests, including unsupported ones
+ * and changes blocked by output/feedback or a fixed canvas. A separate event
+ * with canvas_changed=1 reports the committed geometry after its first complete
+ * frame is written. Its fields describe that canvas. Multiple unseen changes
+ * can coalesce. Complete queued canvas events precede transport errors too.
  * On disconnect, complete queued events are delivered before DISCONNECTED. */
 SIXEL_SCREEN_API sixel_screen_result sixel_screen_poll_event(sixel_screen_session *session,
                                            int timeout_ms,
