@@ -1,4 +1,6 @@
 # SPDX-License-Identifier: MIT
+# Copyright (c) 2026 Dyne.org foundation
+# Designed, written and maintained by Denis Roio <jaromil@dyne.org>
 """Independent PTY receiver for numbered SIXEL and RGB24 frame pacing."""
 import base64
 import fcntl

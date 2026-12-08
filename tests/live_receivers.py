@@ -1,4 +1,6 @@
 # SPDX-License-Identifier: MIT
+# Copyright (c) 2026 Dyne.org foundation
+# Designed, written and maintained by Denis Roio <jaromil@dyne.org>
 """Explicit Linux live smoke: Xvfb, XTerm, sixel-desktop and owned loopback SSH.
 
 Not part of the portable CTest gate. Needs Python Xlib (including XTEST),

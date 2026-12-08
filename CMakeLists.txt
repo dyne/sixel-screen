@@ -1,3 +1,6 @@
+# SPDX-License-Identifier: MIT
+# Copyright (c) 2026 Dyne.org foundation
+# Designed, written and maintained by Denis Roio <jaromil@dyne.org>
 cmake_minimum_required(VERSION 3.16)
 set(SIXEL_SCREEN_BUILD_VERSION "0.1.0" CACHE STRING "Release version")
 project(sixel-screen VERSION "${SIXEL_SCREEN_BUILD_VERSION}" LANGUAGES C)

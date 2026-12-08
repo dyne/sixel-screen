@@ -1,1 +1,2 @@
-*.sh text eol=lf
+# Ship identical source text in every platform archive, including Cygwin.
+* text=auto eol=lf

@@ -1,4 +1,7 @@
-/* SPDX-License-Identifier: MIT */
+/* SPDX-License-Identifier: MIT
+ * Copyright (c) 2026 Dyne.org foundation
+ * Designed, written and maintained by Denis Roio <jaromil@dyne.org>
+ */
 #define _POSIX_C_SOURCE 200809L
 #include <sixel-screen.h>
 #include <inttypes.h>

@@ -1,4 +1,6 @@
 # SPDX-License-Identifier: MIT
+# Copyright (c) 2026 Dyne.org foundation
+# Designed, written and maintained by Denis Roio <jaromil@dyne.org>
 """Independent RGB24 wire receiver: strict Base64, bounded zlib, exact pixels."""
 import base64
 import fcntl

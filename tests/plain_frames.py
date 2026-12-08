@@ -1,4 +1,6 @@
 # SPDX-License-Identifier: MIT
+# Copyright (c) 2026 Dyne.org foundation
+# Designed, written and maintained by Denis Roio <jaromil@dyne.org>
 """Capture real PTY output, replay with a small independent SIXEL receiver,
 and compare a separately linked palette-aware libsixel decoder oracle."""
 import fcntl

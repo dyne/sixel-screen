@@ -1,3 +1,7 @@
+<!-- SPDX-License-Identifier: MIT
+Copyright (c) 2026 Dyne.org foundation
+Designed, written and maintained by Denis Roio <jaromil@dyne.org>
+-->
 # Using sixel-screen as a program’s visual output
 
 Use the installed `<sixel-screen.h>` API to present a CPU framebuffer and receive

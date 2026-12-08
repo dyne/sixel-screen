@@ -1,4 +1,7 @@
 #!/usr/bin/env bash
+# SPDX-License-Identifier: MIT
+# Copyright (c) 2026 Dyne.org foundation
+# Designed, written and maintained by Denis Roio <jaromil@dyne.org>
 # Build in a fresh directory, stage an install, and exercise the staged consumer.
 set -euo pipefail
 
@@ -8,7 +11,7 @@ repo=$(pwd -P)
 work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
 prefix="$work/deps"
-stage="$work/package"
+stage="$work/install/$target"
 mkdir -p "$prefix" "$stage/bin" "$repo/dist"
 cc=${CC:-cc}
 configure=(--prefix="$prefix" --libdir="$prefix/lib" --enable-static
@@ -129,4 +132,4 @@ if [[ $target == linux-musl-* ]]; then
     fi
 fi
 test "$("${emulator[@]}" "$stage/bin/$exe" checksum)" = 'checksum 3b923f904405dec5'
-tar -czf "$repo/dist/sixel-screen-$version-$target.tar.gz" -C "$stage" .
+tar -czf "$repo/dist/sixel-screen-$version-$target.tar.gz" -C "$work/install" "$target"
