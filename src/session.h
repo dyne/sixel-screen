@@ -45,6 +45,7 @@ struct sixel_screen_session {
     unsigned char mouse_initial_seen[5];
     int plain_started, plain_mode_changed, plain_mode_seen;
     unsigned plain_mode_initial;
+    int plain_origin_reset;
     /* A usable plain reference exists only after a complete packet write.
      * Raw RGB canvas is bounded by the renderer's 4096-by-4096 limit. */
     unsigned char *plain_previous;

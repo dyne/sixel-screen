@@ -213,7 +213,8 @@ sixel_screen_result ss_present_now(sixel_screen_session *s,
     sixel_dither_set_diffusion_type(dither, SIXEL_DIFFUSE_NONE);
     result = encode_packet(s, &full, canvas, width, height, dither, 1, 1, 0);
     if (result != SIXEL_SCREEN_OK) goto done;
-    if (same_geometry && known && colors == s->plain_colors &&
+    /* CUP addresses viewport cells only with DEC origin mode reset. */
+    if (same_geometry && known && s->plain_origin_reset && colors == s->plain_colors &&
         !memcmp(palette, s->plain_palette, (size_t)colors * 3)) {
         left = width; top = height;
         for (y = 0; y < height; ++y) for (x = 0; x < width; ++x) {
@@ -247,7 +248,7 @@ sixel_screen_result ss_present_now(sixel_screen_session *s,
         }
     }
     if (!s->plain_started) {
-        static const char query[] = "\033[?80$p";
+        static const char query[] = "\033[?6$p\033[?80$p";
         result = ss_session_write_packet(s, query, sizeof(query) - 1, deadline);
         if (result != SIXEL_SCREEN_OK) goto done;
         s->plain_started = 1;

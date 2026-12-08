@@ -197,7 +197,8 @@ SIXEL_SCREEN_API sixel_screen_result sixel_screen_get_capabilities(
  * mode is restored on close from its reported state (reset if unreported).
  * The ordinary path retains one owned RGB canvas for damage comparison:
  * identical canvases emit no pixel payload. Stable adaptive palettes and exact
- * cell geometry permit smaller positioned patches; uncertain geometry, resize,
+ * cell geometry permit smaller positioned patches when the terminal reports
+ * DEC origin mode reset. Uncertain placement, resize,
  * palette changes and timed-out output require a full repaint. Pixel-less
  * local resizes derive canvas dimensions from known cells or 8-by-16 defaults.
  * Negotiated RGB24 delivers lossless pixels on a fixed startup canvas when

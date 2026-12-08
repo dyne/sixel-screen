@@ -173,7 +173,7 @@ The viewport aligns the image and canvas at their upper-left corners, clips pixe
 
 | Negotiated mode or feature | Selection and observable behavior |
 | --- | --- |
-| Standard SIXEL, features 0 | Required base support. First draw sends a palette image with at most 256 colors. Stable palettes and known cell geometry allow smaller positioned patches. Palette changes, resize, uncertain geometry and timed-out output require a full repaint. |
+| Standard SIXEL, features 0 | Required base support. First draw sends a palette image with at most 256 colors. Positioned patches require a stable palette, known cell geometry and a terminal that reports DEC origin mode reset. An active or unreported origin mode uses full repaints for changes. Palette changes, resize, uncertain geometry and timed-out output require a full repaint. |
 | RGB24 rectangles, value 1 | Lossless RGB24, independently selectable. First draw covers the announced canvas; later changes can use exact pixel rectangles. Without live resize the startup canvas stays fixed. |
 | Decoded-frame ACK, value 4 | Independently selectable with standard SIXEL or RGB24. Feedback paces numbered frames. At most two frames occupy the feedback window, plus one replaceable pending source. An ACK reports decoding, not GPU presentation. |
 | Vertical scroll copy, value 2 | Selected only with RGB24 and ACK, using the immediately preceding acknowledged canvas. A copy and residual pixels are used only when their complete serialized update is smaller than the corresponding RGB24 update, which may be a patch. An outstanding NAK queues a full repair; copies resume only after valid current history is acknowledged. |
@@ -202,11 +202,11 @@ fixture, not a bandwidth guarantee.
 
 | Update | Ordinary SIXEL | SIXEL+ mask 23 |
 | --- | ---: | ---: |
-| First full frame | 11,753 bytes | 5,088 bytes |
+| First full frame | 11,759 bytes | 5,088 bytes |
 | Single-pixel edit | 524 bytes | 118 bytes |
 | Ten-row shift | 11,681 bytes, repaint | 1,282 bytes, copy and residuals |
 
-All 18 replay comparisons passed, across three chunk sizes and full, patch and
+All 36 replay comparisons passed, across three chunk sizes and full, patch and
 scroll updates. Maximum channel error was 7 on the ordinary path and 0 on RGB24.
 The [interoperability report](../tests/INTEROPERABILITY.md#independent-deterministic-replay)
 describes the independent receiver and comparison coverage.
@@ -291,7 +291,7 @@ Keep session calls on one application thread. During the session the library own
 | Redirected run displays no image | Check `isatty` on the chosen descriptors. The sample records `fallback absent-tty` before calling open. | Keep redirected data separate from display I/O, or deliberately use another presenter. |
 | An image appears slanted or colors are exchanged | Compare the byte stride and channel order with a small red, green and blue test image. | Pass the byte distance between rows and convert to a supported pixel format if necessary. |
 | Colors differ on two terminals | Inspect the selected RGB24 feature and the source buffer. | Allow for palette quantization on a plain terminal. Use an RGB24-capable peer when exact colors matter. |
-| A small edit repaints the whole image | Check selected features, palette changes, known cell geometry and recent resize/write timeout; compare with the fixture's update sizes above. | Continue submitting full source frames. Let the library choose a safe patch or repaint; do not assume every edit saves bytes. |
+| A small edit repaints the whole image | Check selected features, palette changes, cell geometry, DEC origin mode and recent resize/write timeout; compare with the fixture's update sizes above. | Continue submitting full source frames. Let the library choose a safe patch or repaint; do not assume every edit saves bytes. |
 | Scrolling does not emit copies | Check that RGB24, ACK and scroll values are all selected, and that the latest complete frame has been acknowledged. The complete copy/residual update must also be smaller than the corresponding RGB24 update, which may be a patch. | Keep polling and submit the current source; allow full repair after a NAK or missing-feedback timeout. |
 | Resize changes local size but not canvas | Inspect `canvas_changed`, the live-resize feature and capabilities. The ordinary live XTerm report has a local event; the desktop report has a committed event. | Reflow or keep the source buffer according to application policy. With RGB24 and no live resize, stay within the fixed startup canvas. |
 | Mouse hits the wrong location | Inspect the event’s coordinate units and the current source and canvas dimensions. | Map the reported point into the app's coordinates before hit-testing. |

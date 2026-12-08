@@ -155,6 +155,9 @@ static int route_csi(sixel_screen_session *s, unsigned char final)
                 if (values[0] == 80 && s->plain_started && !s->plain_mode_seen && values[1] <= 4) {
                     s->plain_mode_seen = 1;
                     s->plain_mode_initial = values[1];
+                } else if (values[0] == 6 && s->plain_started) {
+                    /* DECRPM reports reset (2) or permanently reset (4). */
+                    s->plain_origin_reset = values[1] == 2 || values[1] == 4;
                 } else ss_input_mode_reply(s, values[0], values[1]);
             }
             parameters[length - 1] = '$';

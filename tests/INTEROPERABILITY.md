@@ -27,17 +27,19 @@ levels for quantization/percentage palettes. RGB24 requires exact equality.
 The extended stream must contain an actual scroll-copy command.
 
 Observed with sixel-desktop 0.1.0, source commit
-`cdad88dae784fb43492f052c3754ddcead57f298`: 18 comparisons passed. The detailed
+`cdad88dae784fb43492f052c3754ddcead57f298`: 36 comparisons passed. The detailed
 96-by-90 fixture produced these incremental wire sizes. Counts include framing
 and any mode queries in the update, but exclude the initial capability probe.
 
 | Update | Ordinary SIXEL | SIXEL+ mask 23 |
 |---|---:|---:|
-| First full frame | 11,753 bytes | 5,088 bytes |
+| First full frame | 11,759 bytes | 5,088 bytes |
 | Single-pixel edit | 524 bytes | 118 bytes |
 | Ten-row shift | 11,681 bytes (repaint) | 1,282 bytes (copy and residuals) |
 
 The maximum decoded channel error was 7 for ordinary SIXEL and 0 for RGB24.
+With scrolling margins and DEC origin mode active, the single-pixel edit used
+a full repaint of 11,824 bytes. The unreported-origin case took the same path.
 Wire sizes depend on the scene and update pattern.
 
 ## Live receivers
