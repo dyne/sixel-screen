@@ -1,0 +1,20 @@
+# sixel-screen
+
+> A C library for presenting a CPU-readable RGB24 framebuffer on a SIXEL or SIXEL+ terminal and receiving typed input events.
+
+Resolve relative links against this file at the website root. The guides below are plain Markdown and the code links serve the original C source.
+
+## Integrate a renderer
+
+- [Adoption guide](docs/adopting.md) — prerequisites, tested shared and static link commands, frame layout, terminal setup, polling, resize and cleanup.
+- [API index](docs/api.md) — calls, types, capabilities and status codes.
+- [Public header](include/sixel-screen.h) — the contract for memory ownership, timeouts, results and session lifetime. Use the generated version header from the same installation.
+- [Runnable consumer](examples/framebuffer.c) — a single renderer with terminal and headless checksum output.
+- [Receiver report](tests/INTEROPERABILITY.md) — independent replay, measured wire sizes and live receiver checks with their limitations.
+- [Binary releases](https://github.com/dyne/sixel-screen/releases/latest) — pick the archive for your platform and verify it against SHA256SUMS.txt. Read VERSION in the archive root.
+
+## Check the integration
+
+Run ./bin/framebuffer checksum from the install prefix. Expected output when redirected or piped: checksum 3b923f904405dec5. For terminal output, run ./bin/framebuffer terminal with both descriptors on the same interactive terminal. Request a PTY over SSH. Press q or Escape to exit.
+
+Submit the full RGB24 frame with stride measured in bytes. Keep polling while the picture is static to service pending output, feedback and input. Close every successfully opened session before resuming ordinary terminal I/O.

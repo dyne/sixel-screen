@@ -1,0 +1,71 @@
+.screen-home {
+  max-width: 82rem;
+  margin: 0 auto;
+  padding: clamp(2.5rem, 6vw, 6rem) clamp(1.25rem, 4vw, 4rem) 4rem;
+  color: var(--dyne-text);
+}
+.screen-home .opening, .screen-home .integration {
+  display: grid;
+  grid-template-columns: minmax(0, .88fr) minmax(0, 1.12fr);
+  gap: clamp(2rem, 5vw, 6rem);
+  align-items: center;
+}
+.screen-home h1, .screen-home h2, .frame-name {
+  font-family: var(--dyne-font-display);
+  font-weight: 700;
+}
+.screen-home h1 {
+  font-size: clamp(3.2rem, 5.4vw, 4.9rem);
+  letter-spacing: -.04em;
+  line-height: .99;
+}
+.screen-home h1 em { font-style: normal; color: var(--dyne-accent); }
+.screen-home p { color: var(--dyne-muted); line-height: 1.65; }
+.pitch p { max-width: 36ch; margin: 1.5rem 0 1.8rem; font-size: clamp(1.06rem, 1.5vw, 1.28rem); }
+.home-actions { display: flex; flex-wrap: wrap; align-items: center; gap: .75rem 1.5rem; }
+.start-link { background: var(--dyne-text); color: var(--dyne-bg); padding: .8rem 1.15rem; border-radius: .3rem; font-weight: 650; }
+.start-link:hover { background: var(--dyne-accent); color: var(--dyne-on-accent); }
+.start-link span { margin-left: .5em; }
+.screen-home .text-link, .lab-controls a { text-decoration: underline; text-underline-offset: .26em; }
+.text-link { font-weight: 600; }
+.text-link:hover, .reference-list a:hover strong { color: var(--dyne-accent); }
+.frame-lab { position: relative; margin: 0; overflow: hidden; border-radius: .6rem; color: #e7e6d3; background: #102629; border: 1px solid #355453; }
+.frame-lab img { width: 100%; height: auto; display: block; image-rendering: pixelated; }
+.frame-lab figcaption, .lab-controls { display: flex; align-items: center; gap: .65rem; padding: .65rem 1rem; }
+.frame-lab figcaption { justify-content: space-between; border-bottom: 1px solid #355453; }
+.frame-name { font-size: 1rem; }
+.frame-lab figcaption > :last-child, .lab-controls, .code-sample > span {
+  font: .78rem/1.5 var(--dyne-font-mono);
+}
+.filter-defs { position: absolute; }
+.lab-controls { flex-wrap: wrap; border-top: 1px solid #355453; }
+.lab-controls > div { display: flex; gap: .15rem; }
+.lab-controls button { min-width: 2rem; min-height: 2rem; padding: 0 .45rem; border-radius: .2rem; cursor: pointer; }
+.lab-controls button:hover { background: #345357; }
+.lab-controls button[aria-pressed="true"] { color: #112627; background: #f9b36f; }
+.lab-controls a { margin-left: auto; color: #f7c28d; }
+.screen-home :focus-visible { outline: 3px solid var(--dyne-focus); outline-offset: 3px; }
+.frame-lab :focus-visible { outline-color: #ffce91; }
+.screen-home .integration { border-top: 1px solid var(--dyne-border); margin-top: clamp(3rem, 6vw, 6rem); padding: clamp(2.5rem, 5vw, 5rem) 0; }
+.screen-home h2 { font-size: clamp(2rem, 3.4vw, 3.2rem); letter-spacing: -.035em; line-height: 1.09; }
+.integration p { margin: 1rem 0; max-width: 47ch; }
+.code-sample { padding: clamp(1rem, 2.5vw, 2rem); background: var(--dyne-surface); border: 1px solid var(--dyne-border); border-radius: .5rem; }
+.code-sample > span { color: var(--dyne-muted); }
+.code-sample pre { margin-top: .8rem; overflow-x: auto; font: clamp(.74rem, 1.2vw, .95rem)/1.62 var(--dyne-font-mono); }
+.code-sample b { color: var(--dyne-accent); font-weight: 600; }
+.reference-list a { display: grid; grid-template-columns: 2fr 3fr auto; align-items: baseline; gap: 1rem; border-top: 1px solid var(--dyne-border); padding: 1.1rem 0; }
+.reference-list a:last-child { border-bottom: 1px solid var(--dyne-border); }
+.reference-list strong { font-family: var(--dyne-font-display); font-size: 1.25rem; }
+.reference-list span { color: var(--dyne-muted); }
+.reference-list i { font-style: normal; }
+@media (max-width: 760px) {
+  .screen-home .opening, .screen-home .integration { grid-template-columns: minmax(0, 1fr); gap: 1.75rem; }
+  .pitch p { max-width: 46ch; }
+  .reference-list a { grid-template-columns: 1fr auto; gap: .2rem .75rem; }
+  .reference-list span { grid-row: 2; }
+  .reference-list i { grid-row: 1; grid-column: 2; }
+}
+@media (max-width: 400px) {
+  .lab-controls { padding: .6rem; gap: .3rem; }
+  .lab-controls > span { position: absolute; clip-path: inset(50%); }
+}
