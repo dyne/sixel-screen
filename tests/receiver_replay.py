@@ -35,8 +35,11 @@ def expected(step):
     return pixels
 
 
-for plus in (False, True):
-    name = 'plus' if plus else 'plain'
+margin_origin = b'\x1b[2;8r\x1b[?6h'
+for name, origin_status, prelude in (
+        ('plain', 2, b''), ('plus', None, b''),
+        ('origin-set', 1, margin_origin), ('origin-unreported', None, margin_origin)):
+    plus = name == 'plus'
     master, slave = os.openpty()
     fcntl.ioctl(slave, termios.TIOCSWINSZ, struct.pack('HHHH', 9, 16, 96, 90))
     attributes = termios.tcgetattr(slave)
@@ -44,6 +47,7 @@ for plus in (False, True):
         stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE)
     wire = bytearray()
     acknowledgments = set()
+    mode_replies = set()
     try:
         def drain():
             while select.select([master], [], [], 0)[0]:
@@ -52,8 +56,10 @@ for plus in (False, True):
                 if match.start() not in acknowledgments:
                     os.write(master, b'\x1b[=' + match[1] + b'n')
                     acknowledgments.add(match.start())
-            if b'\x1b[?80$p' in wire:
-                os.write(master, b'\x1b[?80;2$y')
+            for mode, status in ((6, origin_status), (80, 2)):
+                if status is not None and mode not in mode_replies and f'\x1b[?{mode}$p'.encode() in wire:
+                    os.write(master, f'\x1b[?{mode};{status}$y'.encode())
+                    mode_replies.add(mode)
 
         def line():
             data = b''
@@ -87,7 +93,7 @@ for plus in (False, True):
             process.stdin.write(b'9\n'); process.stdin.flush()
             assert line() == b'ready\n'
             source = root / f'{name}-{step}.wire'
-            source.write_bytes(captured)
+            source.write_bytes(prelude + captured)
             for chunk in (1, 7, 4096):
                 target = root / f'{name}-{step}-{chunk}.rgb'
                 command = [receiver, str(source), str(target), str(int(plus)), str(chunk)]
@@ -102,15 +108,22 @@ for plus in (False, True):
                     cwd=os.getcwd(), exit=0, startedAt=start,
                     observedAt=datetime.datetime.now(datetime.timezone.utc).isoformat(),
                     maxChannelError=difference, wireBytes=count,
-                    wireSha256=hashlib.sha256(captured).hexdigest(),
+                    wireSha256=hashlib.sha256(prelude + captured).hexdigest(),
                     pixelSha256=hashlib.sha256(pixels).hexdigest()))
             if plus and step == 2:
                 assert re.search(rb'\x1b\[=1;[0-9;]+v', captured), 'scroll not exercised'
             if step == 0: baseline = count
-            if step == 1: assert count < baseline, (name, count, baseline)
+            if step == 1:
+                if prelude:
+                    assert captured.count(b'\x1b[?80h\x1b[H\x1bP') == 2, name
+                else:
+                    if not plus:
+                        assert re.search(rb'\x1b\[\?80l\x1b\[\d+;\d+H\x1bP', captured), name
+                    assert count < baseline, (name, count, baseline)
         process.stdin.write(b'-1\n'); process.stdin.flush()
         assert process.wait(timeout=2) == 0, process.stderr.read()
         drain()
+        assert not re.search(rb'\x1b\[\?6[hl]', wire), name
         assert termios.tcgetattr(slave) == attributes
     finally:
         if process.poll() is None: process.kill()

@@ -42,12 +42,13 @@ int main(int argc, char **argv)
     sixel_screen_frame frame;
     size_t x, y, width, height, stride;
     unsigned char *pixels;
-    int i, expected, query_only, stalled;
+    sixel_screen_result expected;
+    int i, query_only, stalled;
     if (argc != 5 && argc != 6) return 1;
     if (!deferred_mode_state()) return 7;
     options = (sixel_screen_options){atoi(argv[1]), atoi(argv[1]), 200};
     width = (size_t)atoi(argv[2]); height = (size_t)atoi(argv[3]);
-    expected = atoi(argv[4]);
+    expected = (sixel_screen_result)atoi(argv[4]);
     query_only = argc == 6 && strcmp(argv[5], "query-only") == 0;
     stalled = argc == 6 && strcmp(argv[5], "stalled") == 0;
     stride = width * 3 + 7;

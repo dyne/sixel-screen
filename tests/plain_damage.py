@@ -53,6 +53,8 @@ def run(name, commands, baseline=False, initial_zero=False):
                     wire += block
                     if b'\x1b[c' in block:
                         os.write(master,b'\x1b[?63;4c')
+                    if b'\x1b[?6$p' in block:
+                        os.write(master,b'\x1b[?6;2$y')
                     if b'\x1b[?80$p' in block:
                         os.write(master,b'\x1b[?80;2$y')
                 if process.stdout in ready:
