@@ -1,0 +1,165 @@
+name: Test, build and release
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: sixel-screen-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  version:
+    runs-on: ubuntu-24.04
+    outputs:
+      version: ${{ steps.select.outputs.version }}
+      tag: ${{ steps.select.outputs.tag }}
+    steps:
+      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Read the release history
+        id: history
+        if: github.ref == 'refs/heads/main'
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          previous=$(git tag --merged "$GITHUB_SHA" --sort=-version:refname |
+            awk '/^v[0-9]+\.[0-9]+\.[0-9]+$/ && !found { print; found=1 }')
+          if [[ -z $previous ]]; then
+            printf 'bootstrap=v0.1.0\n' >> "$GITHUB_OUTPUT"
+          elif [[ $(git rev-parse "$previous^{commit}") == "$GITHUB_SHA" ]]; then
+            printf 'previous=%s\n' "$previous" >> "$GITHUB_OUTPUT"
+            published=$(gh release list --exclude-drafts --json tagName --jq '.[].tagName')
+            if ! grep -Fxq "$previous" <<< "$published"; then
+              printf 'bootstrap=%s\n' "$previous" >> "$GITHUB_OUTPUT"
+            fi
+          else
+            printf 'previous=%s\ncompare=true\n' "$previous" >> "$GITHUB_OUTPUT"
+          fi
+      - name: Calculate the next version
+        id: semver
+        if: steps.history.outputs.compare == 'true'
+        uses: ietf-tools/semver-action@46feaa27e7375da0e3d602721e9fb9573598b880 # v1.12.0
+        with:
+          token: ${{ github.token }}
+          branch: ${{ github.sha }}
+          fromTag: ${{ steps.history.outputs.previous }}
+          noNewCommitBehavior: silent
+          noVersionBumpBehavior: patch
+      - name: Select the build and release versions
+        id: select
+        shell: bash
+        env:
+          BOOTSTRAP: ${{ steps.history.outputs.bootstrap }}
+          NEXT: ${{ steps.semver.outputs.next }}
+          PREVIOUS: ${{ steps.history.outputs.previous }}
+        run: |
+          tag=${BOOTSTRAP:-$NEXT}
+          build_version=${tag:-${PREVIOUS:-v0.1.0}}
+          [[ $build_version =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]
+          if [[ -n $tag && ( -n $BOOTSTRAP || $tag != "$PREVIOUS" ) ]]; then
+            printf 'tag=%s\n' "$tag" >> "$GITHUB_OUTPUT"
+          fi
+          printf 'version=%s\n' "${build_version#v}" >> "$GITHUB_OUTPUT"
+
+  build:
+    needs: version
+    name: Build and test ${{ matrix.target }}
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {target: linux-x86_64, runner: ubuntu-24.04}
+          - {target: macos-arm64, runner: macos-15}
+          - {target: windows-cygwin-x86_64, runner: windows-2022}
+          - {target: linux-musl-x86_64, runner: ubuntu-24.04, sdk: x86_64}
+          - {target: linux-musl-arm_64, runner: ubuntu-24.04, sdk: arm_64}
+          - {target: linux-musl-arm_hf, runner: ubuntu-24.04, sdk: arm_hf}
+          - {target: linux-musl-riscv_64, runner: ubuntu-24.04, sdk: riscv_64}
+    steps:
+      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd
+        if: matrix.target == 'linux-x86_64'
+        with:
+          repository: dyne/sixel-desktop
+          ref: cdad88dae784fb43492f052c3754ddcead57f298
+          path: receiver
+          persist-credentials: false
+      - name: Install Linux test tools
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends qemu-user pkg-config zlib1g-dev
+      - uses: dyne/musl-action@3c63a2da9febc7764e3a94cf1b9e2d16f712044d
+        if: matrix.sdk != ''
+        id: musl
+        with:
+          version: v2.11.1
+          target_arch: ${{ matrix.sdk }}
+      - uses: cygwin/cygwin-install-action@cbd7f4df4203f563b16dee7511c809e08742504a
+        if: runner.os == 'Windows'
+        with:
+          install-dir: 'C:\cygwin'
+          packages: gcc-core,make,cmake,pkg-config,zlib-devel,python3,curl,tar,gzip
+      - name: Build and exercise package
+        if: runner.os != 'Windows'
+        shell: bash
+        env:
+          CC: ${{ steps.musl.outputs.CC || 'cc' }}
+          VERSION: ${{ needs.version.outputs.version }}
+          TARGET: ${{ matrix.target }}
+        run: bash ci/package.sh "$VERSION" "$TARGET"
+      - name: Build and exercise Windows package under Cygwin
+        if: runner.os == 'Windows'
+        shell: pwsh
+        env:
+          VERSION: ${{ needs.version.outputs.version }}
+        run: |
+          & C:\cygwin\bin\bash.exe -c 'export PATH=/usr/bin:/bin; cd "$(cygpath -u "$GITHUB_WORKSPACE")"; exec bash ci/package.sh "$VERSION" windows-cygwin-x86_64'
+          exit $LASTEXITCODE
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: release-${{ matrix.target }}
+          path: dist/*.tar.gz
+          if-no-files-found: error
+          compression-level: 0
+
+  publish:
+    needs: [version, build]
+    if: github.ref == 'refs/heads/main' && needs.version.outputs.tag != ''
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+        with:
+          pattern: release-*
+          merge-multiple: true
+          path: release
+      - name: Publish all verified packages
+        working-directory: release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ needs.version.outputs.tag }}
+        run: |
+          assets=()
+          for target in linux-x86_64 macos-arm64 windows-cygwin-x86_64 linux-musl-{x86_64,arm_64,arm_hf,riscv_64}; do
+            file="sixel-screen-${TAG#v}-$target.tar.gz"
+            test -s "$file"
+            assets+=("$file")
+          done
+          sha256sum "${assets[@]}" > SHA256SUMS.txt
+          gh release create "$TAG" --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" \
+            --generate-notes "${assets[@]}" SHA256SUMS.txt
