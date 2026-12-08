@@ -15,12 +15,13 @@ independent replay and live receiver observations.
 Each binary archive extracts into one directory and includes the README, MIT
 license, public headers, documentation and framebuffer example source.
 
-- `linux-portable.tar.gz` contains five install prefixes. Use `linux-x86_64/`
+- `sixel-screen-N.N.N_linux-portable.tar.gz` contains five install prefixes. Use `linux-x86_64/`
   for glibc or one of `linux-musl-x86_64/`, `linux-musl-arm_64/`,
   `linux-musl-arm_hf/` and `linux-musl-riscv_64/` for a static build. Each
   target has its own `bin/`, `include/`, `lib/` and dependency licenses.
-- The macOS arm64 and Windows Cygwin x64 archives each contain one install
-  prefix. Windows users need the Cygwin runtime and zlib.
+- `sixel-screen-N.N.N_macos-arm64.tar.gz` contains the macOS ARM64 build.
+- `sixel-screen-N.N.N_windows-cygwin-x86_64.tar.gz` contains the Windows x64
+  build and requires the Cygwin runtime and zlib.
 
 Verify your download against `SHA256SUMS.txt` before extracting it. CI runs
 the Linux PTY, downstream installation and independent receiver tests. The

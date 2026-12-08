@@ -11,10 +11,10 @@ import tempfile
 repo = Path(__file__).resolve().parents[1]
 version, directory = sys.argv[1:]
 packages = {
-    "linux-portable": ("linux-x86_64", "linux-musl-x86_64", "linux-musl-arm_64",
+    f"sixel-screen-{version}_linux-portable": ("linux-x86_64", "linux-musl-x86_64", "linux-musl-arm_64",
                        "linux-musl-arm_hf", "linux-musl-riscv_64"),
-    f"sixel-screen-{version}-macos-arm64": (".",),
-    f"sixel-screen-{version}-windows-cygwin-x86_64": (".",),
+    f"sixel-screen-{version}_macos-arm64": (".",),
+    f"sixel-screen-{version}_windows-cygwin-x86_64": (".",),
 }
 assert {p.name for p in Path(directory).glob("*.tar.gz")} == {n + ".tar.gz" for n in packages}
 for name, targets in packages.items():
