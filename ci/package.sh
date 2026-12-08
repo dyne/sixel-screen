@@ -114,7 +114,7 @@ cp "$work/libsixel"/LICENSE* "$stage/share/licenses/libsixel/"
 if [[ $target == linux-musl-* ]]; then
     cp "$sdk/lib/libz.a" "$stage/lib/"
     cp "$sdk/include/zlib.h" "$sdk/include/zconf.h" "$stage/include/"
-    # zlib.h carries the zlib copyright and license.
+    cp -R "$repo/ci/musl-sdk-licenses" "$stage/share/licenses/musl-sdk"
 fi
 export PKG_CONFIG_PATH="$stage/lib/pkgconfig"
 test "$(cd "$(pkg-config --variable=libdir libsixel)" && pwd -P)" = "$(cd "$stage/lib" && pwd -P)"
