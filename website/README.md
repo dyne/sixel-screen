@@ -9,7 +9,7 @@ npm run dev
 
 Run `BASE_PATH=/sixel-screen/ npm run build` and `BASE_PATH=/sixel-screen/ npm run preview` to check a production build at the project URL. GitHub Pages serves the contents of `.vitepress/dist/`.
 
-The site includes the repository's adoption guide, API index, receiver report and C example directly. The root `llms.txt` links to plain-text copies of the same files. Keep website tooling here so native release archives can continue shipping the offline documents in `../docs/`.
+The site includes the repository's adoption guide, API index, receiver report and C example directly. Keep website tooling here so native release archives can continue shipping the offline documents in `../docs/`.
 
 To refresh the inspector image after editing its C source, run these commands from this directory:
 

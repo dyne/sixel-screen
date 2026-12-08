@@ -65,7 +65,6 @@ result = <b>sixel_screen_present</b>(session, &amp;frame);</code></pre>
     <nav class="reference-list" aria-label="Developer resources">
       <a :href="withBase('/docs/api.html')"><strong>C API reference</strong><span>Frame layout, events and session lifetime</span><i aria-hidden="true">↗</i></a>
       <a :href="withBase('/tests/INTEROPERABILITY.html')"><strong>Receiver interoperability</strong><span>Replay fixtures and results from XTerm and sixel-desktop</span><i aria-hidden="true">↗</i></a>
-      <a :href="withBase('/llms.txt')" target="_self"><strong>llms.txt</strong><span>Plain-text guides and source files for coding agents</span><i aria-hidden="true">↗</i></a>
     </nav>
   </div>
 </template>

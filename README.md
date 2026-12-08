@@ -4,7 +4,7 @@ Present an existing CPU framebuffer on a SIXEL or SIXEL+ terminal through a
 small C API. The application chooses its output; opening a session negotiates
 the available protocol features.
 
-Visit the [developer website](https://dyne.org/sixel-screen/) for the interactive framebuffer and the [agent index](https://dyne.org/sixel-screen/llms.txt) for plain-text guides and source.
+Explore the interactive framebuffer on the [developer website](https://dyne.org/sixel-screen/).
 
 Start with the [developer adoption guide](docs/adopting.md) for requirements,
 tested installation and link commands, first pixels, events and the API index.

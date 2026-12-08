@@ -31,7 +31,6 @@ export default defineConfig({
     nav: [
       { text: 'Get started', link: '/start' },
       { text: 'API', link: '/docs/api' },
-      { text: 'llms.txt', link: base + 'llms.txt', target: '_self' },
     ],
     sidebar: [{ text: 'Developer guide', items: pages }],
     socialLinks: [{ icon: 'github', link: 'https://github.com/dyne/sixel-screen' }],
