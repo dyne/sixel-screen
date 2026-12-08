@@ -67,6 +67,15 @@ def run(name, commands, baseline=False, initial_zero=False):
                     return captured, line
         pump(b'OPEN')
         for step, command in enumerate(commands):
+            if command == 'w':
+                # Poll both changes on a static scene, with no present between them.
+                for size in ((7,9,72,70), geometry):
+                    fcntl.ioctl(slave, termios.TIOCSWINSZ, struct.pack('HHHH', *size))
+                    process.stdin.write(b's'); process.stdin.flush()
+                    captured, line = pump(b'RESIZE ')
+                    assert tuple(map(int, line.split()[1:])) == size, (name,line,size)
+                    assert b'\x1bP' not in captured, (name,'pixel output during resize poll')
+                continue
             if command == 'g':
                 geometry = (10,12,96,90)  # cell height 10 -> 9
                 effective = (96,90)
@@ -182,11 +191,17 @@ fallback=run('cell-only-defaults','fzmn',initial_zero=True)
 assert all(x['modes']==['full'] for x in fallback)
 rejected=run('rejected-resize','fXh')
 assert rejected[-1]['modes']==['full']
-summary=dict(cases=5,submissions=len(optimized)+len(baseline)+len(pressure)+len(fallback)+len(rejected),
+roundtrip=run('polled-resize-roundtrip','fuwvu')
+assert roundtrip[2]['modes']==['full'], ('observed resize round-trip needs full repaint',roundtrip[2]['modes'])
+assert roundtrip[2]['pixels']==roundtrip[0]['pixels']
+assert all(roundtrip[i]['bytes']==0 for i in (1,3))
+cases=(optimized,baseline,pressure,fallback,rejected,roundtrip)
+summary=dict(cases=len(cases),submissions=sum(map(len,cases)),
     failures=0,heldOperations=0,optimized=[{k:v for k,v in x.items() if k!='pixels'} for x in optimized],
     baseline=[{k:v for k,v in x.items() if k!='pixels'} for x in baseline],
     pressure=[{k:v for k,v in x.items() if k!='pixels'} for x in pressure],
     fallback=[{k:v for k,v in x.items() if k!='pixels'} for x in fallback],
-    rejected=[{k:v for k,v in x.items() if k!='pixels'} for x in rejected])
+    rejected=[{k:v for k,v in x.items() if k!='pixels'} for x in rejected],
+    roundtrip=[{k:v for k,v in x.items() if k!='pixels'} for x in roundtrip])
 (artifacts/'damage-summary.json').write_text(json.dumps(summary,indent=2)+'\n')
-print(f'plain_damage: 5 cases, {summary["submissions"]} submissions, 0 failed/skipped; 0 held operations')
+print(f'plain_damage: {summary["cases"]} cases, {summary["submissions"]} submissions, 0 failed/skipped; 0 held operations')
