@@ -14,7 +14,8 @@ LINUX = ("linux-x86_64", "linux-musl-x86_64", "linux-musl-arm_64",
          "linux-musl-arm_hf", "linux-musl-riscv_64")
 
 
-def assemble(version, inputs, output, name, targets):
+def assemble(version, inputs, output, platform, targets):
+    name = f"sixel-screen-{version}_{platform}"
     with tempfile.TemporaryDirectory() as work:
         work = Path(work)
         root = work / name
@@ -51,4 +52,4 @@ if __name__ == "__main__":
     args.output.mkdir(parents=True, exist_ok=True)
     assemble(args.version, args.inputs, args.output, "linux-portable", LINUX)
     for target in ("macos-arm64", "windows-cygwin-x86_64"):
-        assemble(args.version, args.inputs, args.output, f"sixel-screen-{args.version}-{target}", (target,))
+        assemble(args.version, args.inputs, args.output, target, (target,))
