@@ -1,0 +1,1 @@
+<!--@include: ../../docs/adopting.md-->
