@@ -15,7 +15,7 @@ LINUX = ("linux-x86_64", "linux-musl-x86_64", "linux-musl-arm_64",
 
 
 def assemble(version, inputs, output, platform, targets):
-    name = f"sixel-screen-{version}_{platform}"
+    name = f"sixel-screen_{platform}"
     with tempfile.TemporaryDirectory() as work:
         work = Path(work)
         root = work / name
@@ -33,6 +33,7 @@ def assemble(version, inputs, output, platform, targets):
             (root / "include").mkdir()
             for header in ("sixel-screen.h", "sixel-screen-version.h"):
                 shutil.copy2(root / targets[0] / "include" / header, root / "include")
+        (root / "VERSION").write_text(f"{version}\n", encoding="ascii")
         for file in ("README.md", "LICENSE"):
             shutil.copy2(REPO / file, root)
         for directory in ("docs", "examples"):
