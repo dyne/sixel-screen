@@ -1,4 +1,6 @@
 # SPDX-License-Identifier: MIT
+# Copyright (c) 2026 Dyne.org foundation
+# Designed, written and maintained by Denis Roio <jaromil@dyne.org>
 """Build the real example outside the source tree; drive both installed ABIs."""
 import argparse
 import base64

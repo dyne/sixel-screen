@@ -1,4 +1,8 @@
-/* SPDX-License-Identifier: MIT -- Public-API capture producer. */
+/* SPDX-License-Identifier: MIT
+ * Copyright (c) 2026 Dyne.org foundation
+ * Designed, written and maintained by Denis Roio <jaromil@dyne.org>
+ */
+/* Public-API capture producer. */
 #include <sixel-screen.h>
 #include <stdio.h>
 #include <stdlib.h>

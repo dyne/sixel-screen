@@ -1,3 +1,6 @@
+# SPDX-License-Identifier: MIT
+# Copyright (c) 2026 Dyne.org foundation
+# Designed, written and maintained by Denis Roio <jaromil@dyne.org>
 add_executable(test_version version.c)
 if(SIXEL_SCREEN_BUILD_SHARED)
     target_link_libraries(test_version PRIVATE sixel-screen::sixel-screen)

@@ -1,4 +1,6 @@
 # SPDX-License-Identifier: MIT
+# Copyright (c) 2026 Dyne.org foundation
+# Designed, written and maintained by Denis Roio <jaromil@dyne.org>
 """Exercise the installed package in external shared and static consumers."""
 import argparse
 import datetime

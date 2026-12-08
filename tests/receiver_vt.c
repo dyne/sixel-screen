@@ -1,4 +1,8 @@
-/* SPDX-License-Identifier: MIT -- Adapter to the independent sixel-desktop VT.
+/* SPDX-License-Identifier: MIT
+ * Copyright (c) 2026 Dyne.org foundation
+ * Designed, written and maintained by Denis Roio <jaromil@dyne.org>
+ */
+/* Adapter to the independent sixel-desktop VT.
  * No receiver implementation is copied; build from an explicit source path. */
 #include "vt/vt.h"
 #include <stdio.h>

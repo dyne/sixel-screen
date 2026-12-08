@@ -1,4 +1,7 @@
-/* SPDX-License-Identifier: MIT */
+/* SPDX-License-Identifier: MIT
+ * Copyright (c) 2026 Dyne.org foundation
+ * Designed, written and maintained by Denis Roio <jaromil@dyne.org>
+ */
 #ifndef SS_SESSION_INTERNAL_H
 #define SS_SESSION_INTERNAL_H
 #include "sixel-screen.h"

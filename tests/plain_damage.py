@@ -1,4 +1,6 @@
 # SPDX-License-Identifier: MIT
+# Copyright (c) 2026 Dyne.org foundation
+# Designed, written and maintained by Denis Roio <jaromil@dyne.org>
 """Compose standard cursor-positioned SIXEL with real PTY cell geometry.
 Each candidate is compared with a forced full-frame baseline and two decoders.
 """

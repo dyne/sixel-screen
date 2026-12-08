@@ -12,14 +12,25 @@ independent replay and live receiver observations.
 
 ## Binary releases
 
-Each release provides a development package and the framebuffer example for
-Linux x86_64 (glibc), macOS arm64, and Windows x64 under Cygwin. Windows users
-need the Cygwin runtime and zlib. The musl packages for x86_64, AArch64,
-hard-float ARM and RISC-V 64 contain static archives and a fully static example.
-Verify the downloaded archive against the release's `SHA256SUMS.txt`.
+Each binary archive extracts into one directory and includes the README, MIT
+license, public headers, documentation and framebuffer example source.
 
-CI runs the Linux PTY, downstream installation and independent receiver tests.
-The other builds run the portable version and frame-contract tests and execute
-the installed example's checksum mode. Cross builds execute through QEMU.
-Release runs on main start at v0.1.0, calculate subsequent versions from
-conventional commits and publish after all seven packages pass.
+- `linux-portable.tar.gz` contains five install prefixes. Use `linux-x86_64/`
+  for glibc or one of `linux-musl-x86_64/`, `linux-musl-arm_64/`,
+  `linux-musl-arm_hf/` and `linux-musl-riscv_64/` for a static build. Each
+  target has its own `bin/`, `include/`, `lib/` and dependency licenses.
+- The macOS arm64 and Windows Cygwin x64 archives each contain one install
+  prefix. Windows users need the Cygwin runtime and zlib.
+
+Verify your download against `SHA256SUMS.txt` before extracting it. CI runs
+the Linux PTY, downstream installation and independent receiver tests. The
+other builds run the portable version and frame-contract tests. All seven
+builds execute the packaged example’s checksum mode before release.
+
+## Licensing
+
+sixel-screen is distributed under the [MIT License](LICENSE).
+
+Copyright (c) 2026 Dyne.org foundation
+
+Designed, written and maintained by Denis Roio <jaromil@dyne.org>
