@@ -6,11 +6,15 @@ name: Test, build and release
 on:
   push:
     branches: [main]
-    paths-ignore: &website_only
+    paths-ignore: &documentation
       - 'website/**'
+      - 'docs/**'
+      - '*.md'
+      - 'tests/**/*.md'
       - '.github/workflows/website.yml'
+      - '.github/workflows/documentation.yml'
   pull_request:
-    paths-ignore: *website_only
+    paths-ignore: *documentation
   workflow_dispatch:
 
 permissions:
