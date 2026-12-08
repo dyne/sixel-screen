@@ -32,6 +32,8 @@ case "$target" in
         ;;
     windows-cygwin-x86_64)
         configure+=(--disable-shared)
+        # CTest runs the version probe from tests/ and loads the newly built DLL.
+        export PATH="$work/build:$PATH"
         exe=framebuffer.exe
         ;;
     linux-musl-*)
@@ -56,6 +58,19 @@ case "$target" in
             linux-musl-x86_64) ;;
             *) exit 2;;
         esac
+        # Upstream configure cannot run its zero-allocation probes when crossing.
+        "$cc" -static -x c -o "$work/check-allocator" - <<'C'
+#include <stdlib.h>
+int main(void) {
+    void *a = malloc(0), *b = realloc(NULL, 0);
+    int failed = !a || !b;
+    free(a);
+    free(b);
+    return failed;
+}
+C
+        "${emulator[@]}" "$work/check-allocator"
+        configure+=(ac_cv_func_malloc_0_nonnull=yes ac_cv_func_realloc_0_nonnull=yes)
         if [[ ${emulator[0]} != env ]]; then
             cmake_args+=("-DCMAKE_CROSSCOMPILING_EMULATOR=${emulator[0]}")
         fi
