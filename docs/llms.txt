@@ -1,0 +1,20 @@
+# sixel-screen
+
+> A C library for presenting a CPU-readable RGB24 framebuffer on a SIXEL or SIXEL+ terminal and receiving typed input events.
+
+Base URL: https://dyne.org/sixel-screen/
+
+Read `VERSION` in the archive root. The same guides are available offline in
+`docs/`. Use `examples/framebuffer.c` as the integration example and
+`include/sixel-screen.h` as the API contract.
+
+From the install prefix for your platform, run `./bin/framebuffer checksum`.
+The expected output is `checksum 3b923f904405dec5`. For interactive output,
+run `./bin/framebuffer terminal` with input and output on the same SIXEL-capable
+terminal. The example polls even while the frame is static so queued output
+and input events continue to be processed.
+
+## Integration
+
+- [Adoption guide](adopting.md): Build and link a C consumer, submit the first frame, handle events and restore the terminal on exit.
+- [Public API index](api.md): Look up session ownership, frame layout, capabilities, result codes and events.
