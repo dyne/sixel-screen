@@ -1,5 +1,9 @@
 add_executable(test_version version.c)
-target_link_libraries(test_version PRIVATE sixel-screen::sixel-screen)
+if(SIXEL_SCREEN_BUILD_SHARED)
+    target_link_libraries(test_version PRIVATE sixel-screen::sixel-screen)
+else()
+    target_link_libraries(test_version PRIVATE sixel-screen::sixel-screen-static)
+endif()
 target_compile_definitions(test_version PRIVATE
     EXPECTED_VERSION="${PROJECT_VERSION}")
 add_test(NAME version COMMAND test_version)
@@ -8,6 +12,11 @@ add_executable(test_frame_contract frame_contract.c)
 target_link_libraries(test_frame_contract PRIVATE sixel-screen::sixel-screen-static)
 target_include_directories(test_frame_contract PRIVATE ${PROJECT_SOURCE_DIR}/src)
 add_test(NAME frame_contract COMMAND test_frame_contract)
+
+# The remaining fixtures drive Linux PTYs and inspect ELF binaries.
+if(NOT CMAKE_SYSTEM_NAME STREQUAL "Linux" OR NOT SIXEL_SCREEN_BUILD_SHARED)
+    return()
+endif()
 
 find_package(Python3 REQUIRED COMPONENTS Interpreter)
 add_executable(test_plus_resize plus_resize.c)

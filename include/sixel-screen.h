@@ -5,7 +5,7 @@
 #include <stddef.h>
 #include <stdint.h>
 
-#define SIXEL_SCREEN_VERSION "0.1.0"
+#include <sixel-screen-version.h>
 
 /* Linux/POSIX shared-library visibility. Private implementation symbols use
  * hidden visibility; public declarations override it in both link variants. */
