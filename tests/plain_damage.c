@@ -31,6 +31,17 @@ int main(int argc, char **argv)
     while ((command = getchar()) != EOF && command != 'q') {
         sixel_screen_result result;
         size_t offset = 0;
+        if (command == 's') {
+            sixel_screen_event event;
+            if (sixel_screen_poll_event(s, 100, &event) != SIXEL_SCREEN_OK ||
+                event.type != SIXEL_SCREEN_EVENT_RESIZE || event.data.resize.canvas_changed)
+                return 9;
+            printf("RESIZE %zu %zu %zu %zu\n", event.data.resize.rows,
+                   event.data.resize.columns, event.data.resize.pixel_width,
+                   event.data.resize.pixel_height);
+            fflush(stdout);
+            continue;
+        }
         if (command == 'i' || command == 't') offset = 21 * STRIDE + 25 * 3;
         else if (command == 'e') offset = 34 * STRIDE + 95 * 3;
         else if (command == 'b') offset = 89 * STRIDE + 37 * 3;

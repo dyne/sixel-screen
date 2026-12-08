@@ -3,6 +3,7 @@
 #include "session.h"
 #include <errno.h>
 #include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
 #include <sys/ioctl.h>
 
@@ -254,6 +255,12 @@ static sixel_screen_result size_event(sixel_screen_session *s, sixel_screen_even
     if (s->local_columns == size.ws_col && s->local_rows == size.ws_row &&
         s->local_width == size.ws_xpixel && s->local_height == size.ws_ypixel)
         return SIXEL_SCREEN_TIMEOUT;
+    /* A plain receiver can discard pixels on shrink, even if the terminal
+     * returns to the previous geometry before the next presentation. */
+    if (!(s->caps.features & (SIXEL_SCREEN_RGB24 | SIXEL_SCREEN_LIVE_RESIZE))) {
+        free(s->plain_previous);
+        s->plain_previous = NULL;
+    }
     s->local_columns = size.ws_col; s->local_rows = size.ws_row;
     s->local_width = size.ws_xpixel; s->local_height = size.ws_ypixel;
     memset(event, 0, sizeof(*event)); event->type = SIXEL_SCREEN_EVENT_RESIZE;
