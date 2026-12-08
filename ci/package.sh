@@ -38,6 +38,7 @@ case "$target" in
         triplet=$("$cc" -dumpmachine)
         bin=$(dirname "$cc")
         sdk=$(cd "$bin/../../$triplet" && pwd)
+        export LDFLAGS="-L$sdk/lib -static"
         export AR="$bin/$triplet-ar" RANLIB="$bin/$triplet-ranlib"
         configure+=(--disable-shared --build="$(cc -dumpmachine)" --host="$triplet")
         export PKG_CONFIG_LIBDIR="$prefix/lib/pkgconfig:$sdk/lib/pkgconfig"
@@ -74,7 +75,10 @@ tar -xf "$work/libsixel.tar.gz" --strip-components=1 -C "$work/libsixel"
 (
     cd "$work/libsixel"
     if [[ $target == linux-musl-* ]]; then cp /usr/share/misc/config.sub config.sub; fi
-    CC="$cc" CFLAGS="-O2 -fPIC -std=gnu11" ./configure "${configure[@]}"
+    CC="$cc" CFLAGS="-O2 -fPIC -std=gnu11" ./configure "${configure[@]}" || {
+        grep -A20 "checking whether the C compiler works" config.log >&2 || true
+        exit 1
+    }
     make -C include install
     make -C src -j4 install
     make install-pkgconfigDATA
@@ -89,7 +93,7 @@ cmake --install "$work/build"
 cp -R "$prefix/include/." "$stage/include/"
 cp -R "$prefix/lib/." "$stage/lib/"
 rm -f "$stage/lib/libsixel.la"
-sed 's|^prefix=.*|prefix=${pcfiledir}/../..|' "$prefix/lib/pkgconfig/libsixel.pc" > "$stage/lib/pkgconfig/libsixel.pc"
+sed -e 's|^prefix=.*|prefix=${pcfiledir}/../..|' -e 's|^libdir=.*|libdir=${prefix}/lib|' "$prefix/lib/pkgconfig/libsixel.pc" > "$stage/lib/pkgconfig/libsixel.pc"
 mkdir -p "$stage/share/licenses/libsixel"
 cp "$work/libsixel"/LICENSE* "$stage/share/licenses/libsixel/"
 if [[ $target == linux-musl-* ]]; then
@@ -98,6 +102,7 @@ if [[ $target == linux-musl-* ]]; then
     # zlib.h carries the zlib copyright and license.
 fi
 export PKG_CONFIG_PATH="$stage/lib/pkgconfig"
+test "$(cd "$(pkg-config --variable=libdir libsixel)" && pwd -P)" = "$(cd "$stage/lib" && pwd -P)"
 "$cc" examples/framebuffer.c -I"$stage/include" -L"$stage/lib" -lsixel-screen \
     -lsixel -lz "${link[@]}" -o "$stage/bin/$exe"
 if [[ $target == linux-musl-* ]]; then
