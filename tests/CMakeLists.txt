@@ -123,6 +123,19 @@ add_test(NAME launch_matrix COMMAND ${Python3_EXECUTABLE}
     --dependency-pcdir ${LIBSIXEL_PC_DIR}
     --dependency-libdir ${LIBSIXEL_LIB_DIR})
 set_tests_properties(launch_matrix PROPERTIES TIMEOUT 30)
+add_test(NAME docs_consumer COMMAND ${Python3_EXECUTABLE}
+    ${CMAKE_CURRENT_SOURCE_DIR}/docs_consumer.py
+    --build ${PROJECT_BINARY_DIR}
+    --source ${PROJECT_SOURCE_DIR}/examples/framebuffer.c
+    --cmake ${CMAKE_COMMAND}
+    --compiler ${CMAKE_C_COMPILER}
+    --launcher "${CMAKE_C_COMPILER_LAUNCHER}"
+    --pkg-config ${PKG_CONFIG_EXECUTABLE}
+    --readelf ${READELF_EXECUTABLE}
+    --libdir ${CMAKE_INSTALL_LIBDIR}
+    --dependency-pcdir ${LIBSIXEL_PC_DIR}
+    --dependency-libdir ${LIBSIXEL_LIB_DIR})
+set_tests_properties(docs_consumer PROPERTIES TIMEOUT 60)
 
 # Optional interoperability fixtures compile the independent receiver from an
 # explicit read-only checkout. The shipped library has no receiver dependency.

@@ -26,6 +26,8 @@ parser = argparse.ArgumentParser()
 for name in ('build', 'source', 'cmake', 'compiler', 'launcher', 'pkg-config',
              'readelf', 'libdir', 'dependency-pcdir', 'dependency-libdir'):
     parser.add_argument('--' + name, required=True)
+parser.add_argument('--prebuilt-root', type=Path)
+parser.add_argument('--guide', type=Path)
 args = parser.parse_args()
 root = Path(tempfile.mkdtemp(prefix='launch-matrix-', dir=args.build))
 prefix = root / 'prefix'
@@ -35,6 +37,20 @@ env['PKG_CONFIG_LIBDIR'] = os.pathsep.join((str(prefix / args.libdir / 'pkgconfi
                                          args.dependency_pcdir))
 env['LD_LIBRARY_PATH'] = args.dependency_libdir
 records, cases = [], []
+documented = {}
+if args.prebuilt_root:
+    assert args.guide, 'prebuilt consumers require the tested guide'
+    for block in ('run', 'checksum'):
+        match = re.search(r'<!-- docs:' + block + r' -->\n```bash\n(.*?)\n```',
+                          args.guide.read_text(), re.S)
+        assert match, block
+        commands = [shlex.split(line) for line in match[1].splitlines()]
+        assert len(commands) == 2
+        for variant, command in zip(('shared', 'static'), commands):
+            assert command == [f'./framebuffer-{variant}',
+                               'terminal' if block == 'run' else 'checksum',
+                               '--report', f'{variant}{"" if block == "run" else "-checksum"}.report']
+            documented[variant, block] = command
 
 
 def run(command, cwd=root):
@@ -103,10 +119,14 @@ def attached(executable, variant, mode):
     before = termios.tcgetattr(slave)
     flags = fcntl.fcntl(slave, fcntl.F_GETFL)
     name = variant + '-' + mode
+    cwd = args.prebuilt_root or root
     report = root / (name + '.report')
     start = datetime.datetime.now(datetime.timezone.utc).isoformat()
     command = [str(executable), 'checksum' if mode == 'checksum' else 'terminal', '--report', str(report)]
-    process = subprocess.Popen(command, cwd=root, env=env, stdin=slave, stdout=slave,
+    if args.prebuilt_root:
+        command = documented[variant, 'checksum' if mode == 'checksum' else 'run']
+        report = cwd / command[-1]
+    process = subprocess.Popen(command, cwd=cwd, env=env, stdin=slave, stdout=slave,
                                stderr=subprocess.PIPE)
     wire = bytearray()
     replied = sent = resized = quit_sent = False
@@ -154,6 +174,8 @@ def attached(executable, variant, mode):
         assert termios.tcgetattr(slave) == before
         assert fcntl.fcntl(slave, fcntl.F_GETFL) == flags
         text = report.read_text()
+        saved_report = root / (name + '.report')
+        saved_report.write_text(text)
         (root / (name + '.wire')).write_bytes(wire)
         frames = 0
         if mode in ('plain', 'plus'):
@@ -173,9 +195,9 @@ def attached(executable, variant, mode):
         else:
             assert checksum_line in text and f'fallback {2 if mode == "unsupported" else 3}\n' in text
             assert bytes(wire) == b'\x1b[=1s\x1b[c', wire
-        cases.append(dict(name=name, command=command, cwd=str(root), exit=0,
+        cases.append(dict(name=name, command=command, cwd=str(cwd), exit=0,
                           startedAt=start, observedAt=datetime.datetime.now(datetime.timezone.utc).isoformat(),
-                          bytes=len(wire), frames=frames, report=str(report), failures=0))
+                          bytes=len(wire), frames=frames, report=str(saved_report), failures=0))
     finally:
         if process.poll() is None:
             process.kill()
@@ -184,29 +206,40 @@ def attached(executable, variant, mode):
         os.close(master)
 
 
-run([args.cmake, '--install', args.build, '--prefix', prefix])
-cflags = shlex.split(run([args.pkg_config, '--cflags', 'sixel-screen']))
-libdir = Path(run([args.pkg_config, '--variable=libdir', 'sixel-screen']))
+if not args.prebuilt_root:
+    run([args.cmake, '--install', args.build, '--prefix', prefix])
+    cflags = shlex.split(run([args.pkg_config, '--cflags', 'sixel-screen']))
+    libdir = Path(run([args.pkg_config, '--variable=libdir', 'sixel-screen']))
 for variant in ('shared', 'static'):
-    directory = root / variant
-    directory.mkdir()
-    shutil.copyfile(args.source, directory / 'framebuffer.c')
-    launcher = [x for x in args.launcher.split(';') if x]
-    run(launcher + [args.compiler, '-std=c99', '-Wall', '-Wextra', '-Werror'] + cflags +
-        ['-c', 'framebuffer.c', '-o', 'framebuffer.o'], cwd=directory)
-    libs = shlex.split(run([args.pkg_config, '--libs'] +
-                           (['--static'] if variant == 'static' else []) + ['sixel-screen']))
-    if variant == 'static':
-        libs = [str(libdir / 'libsixel-screen.a') if x == '-lsixel-screen' else x for x in libs]
-    executable = directory / 'framebuffer'
-    run([args.compiler, 'framebuffer.o', '-o', executable] + libs +
-        ['-Wl,-rpath,' + str(libdir)], cwd=directory)
+    if args.prebuilt_root:
+        executable = args.prebuilt_root / ('framebuffer-' + variant)
+    else:
+        directory = root / variant
+        directory.mkdir()
+        shutil.copyfile(args.source, directory / 'framebuffer.c')
+        launcher = [x for x in args.launcher.split(';') if x]
+        run(launcher + [args.compiler, '-std=c99', '-Wall', '-Wextra', '-Werror'] + cflags +
+            ['-c', 'framebuffer.c', '-o', 'framebuffer.o'], cwd=directory)
+        libs = shlex.split(run([args.pkg_config, '--libs'] +
+                               (['--static'] if variant == 'static' else []) + ['sixel-screen']))
+        if variant == 'static':
+            libs = [str(libdir / 'libsixel-screen.a') if x == '-lsixel-screen' else x for x in libs]
+        executable = directory / 'framebuffer'
+        run([args.compiler, 'framebuffer.o', '-o', executable] + libs +
+            ['-Wl,-rpath,' + str(libdir)], cwd=directory)
     dynamic = run([args.readelf, '-d', executable])
     assert bool(re.search(r'\(NEEDED\).*\[libsixel-screen\.so', dynamic)) == (variant == 'shared')
     for mode in ('plain', 'plus', 'checksum', 'unsupported', 'silent'):
         attached(executable, variant, mode)
-    assert run([executable, 'terminal']) + '\n' == checksum_line
-    assert run([executable, 'checksum']) + '\n' == checksum_line
+    if args.prebuilt_root:
+        for block in ('run', 'checksum'):
+            command = documented[variant, block]
+            assert run(command, cwd=args.prebuilt_root) == ''
+            report = (args.prebuilt_root / command[-1]).read_text()
+            assert report == ('fallback absent-tty\n' if block == 'run' else '') + checksum_line
+    else:
+        assert run([executable, 'terminal']) + '\n' == checksum_line
+        assert run([executable, 'checksum']) + '\n' == checksum_line
     cases.append(dict(name=variant + '-redirected', exit=0, failures=0))
 
 (root / 'summary.json').write_text(json.dumps(dict(cases=cases, failures=0,
